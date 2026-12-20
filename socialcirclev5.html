@@ -1,0 +1,2314 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SOCIAL CIRCLE v5.0 — Advanced Serverless Social Platform</title>
+  <style>
+    /* ==========================================================================
+       I. ARCHITECTURAL DESIGN TOKENS & CHROMATIC SYSTEM
+       Neo-Brutalist Editorial meets Modern Collective — crisp 2px borders,
+       hard structural shadows, low-ocular-strain alabaster canvas & dark mode.
+       ========================================================================== */
+    :root {
+      --bg-canvas: #F3F1EC;
+      --bg-surface: #FFFFFF;
+      --bg-elevated: #EAE6DF;
+      --bg-accent-soft: #E0F2FE;
+
+      --ink-primary: #111315;
+      --ink-secondary: #475569;
+      --ink-inverse: #FFFFFF;
+
+      --brand-primary: #0F4C81;
+      --brand-secondary: #D95D39;
+      --brand-emerald: #15803D;
+      --brand-gold: #D97706;
+      --brand-purple: #6D28D9;
+      --brand-pink: #BE185D;
+
+      --border-ink: #111315;
+      --border-width: 2px;
+      --shadow-hard: 4px 4px 0px #111315;
+      --shadow-hard-sm: 2px 2px 0px #111315;
+      --radius-sharp: 6px;
+
+      --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --font-mono: 'JetBrains Mono', 'Fira Code', monospace;
+
+      --cursor-question: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'><circle cx='14' cy='14' r='12' fill='%230F4C81' stroke='%23111315' stroke-width='2'/><text x='14' y='19' font-family='Arial, sans-serif' font-weight='900' font-size='16' fill='%23FFFFFF' text-anchor='middle'>?</text></svg>") 14 14, help;
+    }
+
+    body.dark-mode {
+      --bg-canvas: #0D0F12;
+      --bg-surface: #161A20;
+      --bg-elevated: #222831;
+      --ink-primary: #F8FAFC;
+      --ink-secondary: #94A3B8;
+      --border-ink: #E2E8F0;
+      --shadow-hard: 4px 4px 0px #000000;
+      --shadow-hard-sm: 2px 2px 0px #000000;
+    }
+
+    /* ==========================================================================
+       II. GLOBAL RESET & ACCESSIBILITY
+       ========================================================================== */
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      background-color: var(--bg-canvas);
+      color: var(--ink-primary);
+      font-family: var(--font-sans);
+      line-height: 1.55;
+      min-height: 100vh;
+      -webkit-font-smoothing: antialiased;
+      transition: background-color 0.2s ease, color 0.2s ease;
+      overflow-x: hidden;
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+      body, button, a, input, textarea, select, .card, .nav-item, .tab-pill {
+        cursor: var(--cursor-question);
+      }
+    }
+
+    :focus-visible {
+      outline: 3px solid var(--brand-secondary);
+      outline-offset: 2px;
+    }
+
+    /* ==========================================================================
+       III. AUTHENTICATION GATEWAY
+       ========================================================================== */
+    #auth-gateway {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      padding: 1.5rem;
+      background-image: radial-gradient(var(--border-ink) 1px, transparent 1px);
+      background-size: 24px 24px;
+    }
+
+    .auth-panel {
+      width: 100%;
+      max-width: 520px;
+      background: var(--bg-surface);
+      border: var(--border-width) solid var(--border-ink);
+      box-shadow: 8px 8px 0px var(--border-ink);
+      border-radius: var(--radius-sharp);
+      padding: 2.25rem;
+    }
+
+    .brand-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      background: var(--brand-primary);
+      color: var(--ink-inverse);
+      padding: 0.35rem 0.75rem;
+      font-weight: 800;
+      font-size: 0.78rem;
+      letter-spacing: 0.08em;
+      border: 2px solid var(--border-ink);
+      margin-bottom: 1rem;
+      text-transform: uppercase;
+    }
+
+    .auth-panel h1 {
+      font-size: 2.2rem;
+      font-weight: 900;
+      letter-spacing: -0.03em;
+      line-height: 1.1;
+      margin-bottom: 0.5rem;
+    }
+
+    .auth-panel p.subtitle {
+      color: var(--ink-secondary);
+      font-size: 0.94rem;
+      margin-bottom: 1.5rem;
+    }
+
+    .auth-tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.5rem;
+      margin-bottom: 1.25rem;
+    }
+
+    .tab-btn {
+      padding: 0.65rem;
+      font-weight: 800;
+      font-size: 0.9rem;
+      border: 2px solid var(--border-ink);
+      background: var(--bg-elevated);
+      color: var(--ink-primary);
+      border-radius: var(--radius-sharp);
+    }
+
+    .tab-btn.active {
+      background: var(--brand-secondary);
+      color: var(--ink-inverse);
+      box-shadow: var(--shadow-hard-sm);
+    }
+
+    .form-group { margin-bottom: 0.95rem; }
+    .form-group label {
+      display: block;
+      font-weight: 700;
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      margin-bottom: 0.35rem;
+    }
+
+    .form-control {
+      width: 100%;
+      padding: 0.65rem 0.85rem;
+      border: 2px solid var(--border-ink);
+      border-radius: var(--radius-sharp);
+      font-family: inherit;
+      font-size: 0.93rem;
+      background: var(--bg-surface);
+      color: var(--ink-primary);
+    }
+
+    /* ==========================================================================
+       IV. BUTTONS & INTERACTIVE PRIMITIVES
+       ========================================================================== */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.38rem;
+      padding: 0.56rem 1rem;
+      font-weight: 800;
+      font-size: 0.86rem;
+      border: 2px solid var(--border-ink);
+      border-radius: var(--radius-sharp);
+      background: var(--bg-surface);
+      color: var(--ink-primary);
+      box-shadow: var(--shadow-hard-sm);
+      transition: all 0.12s ease;
+      text-decoration: none;
+    }
+    .btn:hover { transform: translate(-1px, -1px); box-shadow: var(--shadow-hard); }
+    .btn:active { transform: translate(2px, 2px); box-shadow: 0px 0px 0px var(--border-ink); }
+
+    .btn-primary { background: var(--brand-primary); color: var(--ink-inverse); }
+    .btn-accent { background: var(--brand-secondary); color: var(--ink-inverse); }
+    .btn-ai { background: #1E1B4B; color: #FDE047; }
+    .btn-emerald { background: var(--brand-emerald); color: #FFFFFF; }
+    .btn-purple { background: var(--brand-purple); color: #FFFFFF; }
+    .btn-sm { padding: 0.34rem 0.62rem; font-size: 0.76rem; }
+    .btn-block { width: 100%; }
+
+    /* ==========================================================================
+       V. MAIN APPLICATION SHELL & 3-COLUMN WORKSPACE
+       ========================================================================== */
+    #app-shell {
+      display: none;
+      flex-direction: column;
+      min-height: 100vh;
+    }
+
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      background: var(--bg-surface);
+      border-bottom: var(--border-width) solid var(--border-ink);
+      padding: 0.68rem 1.5rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+    }
+
+    .logo-lockup {
+      display: flex;
+      align-items: center;
+      gap: 0.55rem;
+      font-weight: 900;
+      font-size: 1.25rem;
+      letter-spacing: -0.04em;
+    }
+
+    .logo-circle {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      background: var(--brand-secondary);
+      border: 2px solid var(--border-ink);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #FFF;
+      font-weight: 900;
+      box-shadow: 2px 2px 0px var(--border-ink);
+    }
+
+    .search-bar { flex: 1; max-width: 420px; }
+    .search-bar input {
+      width: 100%;
+      padding: 0.44rem 0.9rem;
+      border: 2px solid var(--border-ink);
+      border-radius: 999px;
+      background: var(--bg-canvas);
+      color: var(--ink-primary);
+      font-weight: 600;
+      font-size: 0.87rem;
+    }
+
+    .topbar-actions { display: flex; align-items: center; gap: 0.45rem; }
+
+    .db-status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      padding: 0.25rem 0.65rem;
+      background: #DCFCE7;
+      border: 2px solid var(--border-ink);
+      border-radius: 999px;
+      font-size: 0.72rem;
+      font-weight: 800;
+      color: #14532D;
+    }
+
+    .pulse-dot {
+      width: 7px; height: 7px;
+      background: #16A34A;
+      border-radius: 50%;
+      animation: pulse 1.8s infinite;
+    }
+    @keyframes pulse {
+      0% { transform: scale(0.95); opacity: 1; }
+      50% { transform: scale(1.35); opacity: 0.55; }
+      100% { transform: scale(0.95); opacity: 1; }
+    }
+
+    .workspace-grid {
+      display: grid;
+      grid-template-columns: 270px minmax(0, 720px) 300px;
+      justify-content: center;
+      gap: 1.4rem;
+      padding: 1.4rem;
+      max-width: 1420px;
+      margin: 0 auto;
+      width: 100%;
+    }
+
+    .view-switcher {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.4rem;
+      margin-bottom: 1rem;
+    }
+
+    .tab-pill {
+      position: relative;
+      padding: 0.44rem 0.8rem;
+      font-weight: 800;
+      font-size: 0.8rem;
+      border: 2px solid var(--border-ink);
+      border-radius: var(--radius-sharp);
+      background: var(--bg-surface);
+      color: var(--ink-primary);
+      box-shadow: var(--shadow-hard-sm);
+      display: inline-flex;
+      align-items: center;
+      gap: 0.3rem;
+    }
+    .tab-pill.active { background: var(--brand-primary); color: #FFFFFF; }
+
+    .badge-count {
+      background: var(--brand-secondary);
+      color: #FFF;
+      border: 1.5px solid var(--border-ink);
+      border-radius: 999px;
+      font-size: 0.65rem;
+      font-weight: 900;
+      padding: 0.05rem 0.4rem;
+      line-height: 1.2;
+    }
+
+    /* ==========================================================================
+       VI. CARDS, STORIES, COMPOSER, POLLS & PROFILE
+       ========================================================================== */
+    .card {
+      background: var(--bg-surface);
+      border: var(--border-width) solid var(--border-ink);
+      border-radius: var(--radius-sharp);
+      box-shadow: var(--shadow-hard);
+      padding: 1.15rem;
+      margin-bottom: 1.15rem;
+    }
+
+    .card-header {
+      font-weight: 900;
+      font-size: 0.9rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      padding-bottom: 0.55rem;
+      margin-bottom: 0.85rem;
+      border-bottom: 2px solid var(--border-ink);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+    }
+
+    .stories-strip {
+      display: flex;
+      gap: 0.7rem;
+      overflow-x: auto;
+      padding-bottom: 0.35rem;
+    }
+
+    .story-card {
+      min-width: 112px;
+      height: 142px;
+      border: 2px solid var(--border-ink);
+      border-radius: var(--radius-sharp);
+      box-shadow: var(--shadow-hard-sm);
+      padding: 0.65rem;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      color: #FFFFFF;
+      font-weight: 800;
+      font-size: 0.75rem;
+      position: relative;
+      flex-shrink: 0;
+      transition: transform 0.12s ease;
+    }
+    .story-card:hover { transform: translateY(-2px); }
+
+    .story-card-add {
+      background: var(--bg-elevated);
+      color: var(--ink-primary);
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      gap: 0.35rem;
+    }
+
+    .profile-banner {
+      height: 68px;
+      background: linear-gradient(135deg, var(--brand-primary), var(--brand-secondary));
+      border: 2px solid var(--border-ink);
+      border-radius: 4px;
+      margin-bottom: -28px;
+    }
+
+    .profile-banner-lg {
+      height: 120px;
+      border: 2px solid var(--border-ink);
+      border-radius: 4px;
+      margin-bottom: -36px;
+    }
+
+    .avatar-ring {
+      width: 56px;
+      height: 56px;
+      border-radius: 50%;
+      background: var(--bg-surface);
+      border: 2px solid var(--border-ink);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 900;
+      font-size: 1.2rem;
+      margin-left: 0.75rem;
+      box-shadow: 2px 2px 0px var(--border-ink);
+      color: var(--ink-inverse);
+    }
+
+    .avatar-ring-lg {
+      width: 76px;
+      height: 76px;
+      font-size: 1.6rem;
+      margin-left: 1rem;
+    }
+
+    .nav-menu { list-style: none; display: flex; flex-direction: column; gap: 0.35rem; }
+    .nav-item {
+      padding: 0.52rem 0.78rem;
+      border: 2px solid transparent;
+      border-radius: var(--radius-sharp);
+      font-weight: 700;
+      font-size: 0.88rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .nav-item:hover, .nav-item.active {
+      background: var(--bg-elevated);
+      border-color: var(--border-ink);
+      box-shadow: var(--shadow-hard-sm);
+    }
+
+    .composer-textarea {
+      width: 100%;
+      min-height: 88px;
+      border: 2px solid var(--border-ink);
+      border-radius: var(--radius-sharp);
+      padding: 0.75rem;
+      font-family: inherit;
+      font-size: 0.96rem;
+      resize: vertical;
+      background: var(--bg-canvas);
+      color: var(--ink-primary);
+      margin-bottom: 0.75rem;
+    }
+
+    .drawer-box {
+      background: var(--bg-elevated);
+      border: 2px dashed var(--border-ink);
+      border-radius: var(--radius-sharp);
+      padding: 0.8rem;
+      margin-bottom: 0.75rem;
+    }
+
+    .media-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      padding-top: 0.65rem;
+      border-top: 2px solid var(--bg-elevated);
+    }
+
+    .file-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.3rem;
+      padding: 0.34rem 0.62rem;
+      background: var(--bg-elevated);
+      border: 2px solid var(--border-ink);
+      border-radius: var(--radius-sharp);
+      font-size: 0.76rem;
+      font-weight: 800;
+    }
+    .file-pill input[type="file"] { display: none; }
+
+    /* ==========================================================================
+       VII. FEED POSTS, POLLS, AUDIO DECK, TRANSLATOR
+       ========================================================================== */
+    .feed-filter-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      margin-bottom: 1rem;
+      background: var(--bg-surface);
+      padding: 0.55rem 0.85rem;
+      border: 2px solid var(--border-ink);
+      border-radius: var(--radius-sharp);
+    }
+
+    .post-card {
+      background: var(--bg-surface);
+      border: 2px solid var(--border-ink);
+      border-radius: var(--radius-sharp);
+      box-shadow: var(--shadow-hard);
+      padding: 1.15rem;
+      margin-bottom: 1.15rem;
+    }
+
+    .post-pinned-banner {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      font-size: 0.72rem;
+      font-weight: 900;
+      text-transform: uppercase;
+      color: var(--brand-primary);
+      margin-bottom: 0.55rem;
+    }
+
+    .post-meta {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 0.5rem;
+      margin-bottom: 0.75rem;
+      flex-wrap: wrap;
+    }
+
+    .post-author-info { display: flex; align-items: center; gap: 0.6rem; }
+    .post-avatar {
+      width: 40px; height: 40px;
+      border-radius: 50%;
+      border: 2px solid var(--border-ink);
+      background: var(--brand-primary);
+      color: #FFF;
+      font-weight: 900;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 0.9rem;
+      flex-shrink: 0;
+    }
+
+    .badge-tag {
+      font-size: 0.66rem;
+      font-weight: 800;
+      padding: 0.14rem 0.42rem;
+      border: 1.5px solid var(--border-ink);
+      border-radius: 4px;
+      text-transform: uppercase;
+    }
+    .badge-ai { background: #FEF08A; color: #111315; }
+    .badge-scheduled { background: #DBEAFE; color: #1E3A8A; }
+    .badge-repost { background: #FCE7F3; color: #831843; }
+
+    .post-body {
+      font-size: 0.98rem;
+      margin-bottom: 0.8rem;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .post-media-box {
+      margin-bottom: 0.8rem;
+      border: 2px solid var(--border-ink);
+      border-radius: 4px;
+      overflow: hidden;
+      background: #000;
+    }
+    .post-media-box img {
+      width: 100%;
+      max-height: 420px;
+      object-fit: contain;
+      display: block;
+      background: #111315;
+    }
+
+    .audio-deck {
+      background: #111315;
+      color: #FFFFFF;
+      padding: 0.78rem;
+      border: 2px solid var(--border-ink);
+      border-radius: 4px;
+      margin-bottom: 0.8rem;
+    }
+    .audio-deck-title {
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      color: #FDE047;
+      margin-bottom: 0.4rem;
+      display: flex;
+      justify-content: space-between;
+    }
+    .audio-deck audio { width: 100%; height: 34px; }
+
+    /* Interactive Poll Styling */
+    .poll-box {
+      background: var(--bg-canvas);
+      border: 2px solid var(--border-ink);
+      border-radius: 4px;
+      padding: 0.8rem;
+      margin-bottom: 0.85rem;
+    }
+    .poll-question { font-weight: 900; font-size: 0.92rem; margin-bottom: 0.6rem; }
+    .poll-option {
+      position: relative;
+      border: 2px solid var(--border-ink);
+      border-radius: 4px;
+      background: var(--bg-surface);
+      margin-bottom: 0.45rem;
+      overflow: hidden;
+      width: 100%;
+      text-align: left;
+      padding: 0.5rem 0.7rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-weight: 700;
+      font-size: 0.86rem;
+      color: var(--ink-primary);
+    }
+    .poll-option-bar {
+      position: absolute;
+      left: 0; top: 0; bottom: 0;
+      background: rgba(15, 76, 129, 0.18);
+      transition: width 0.35s ease;
+      z-index: 0;
+    }
+    .poll-option.voted .poll-option-bar { background: rgba(217, 93, 57, 0.28); }
+    .poll-option span { position: relative; z-index: 1; }
+
+    .translator-strip {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.4rem;
+      background: var(--bg-canvas);
+      padding: 0.42rem 0.68rem;
+      border: 1.5px solid var(--border-ink);
+      border-radius: 4px;
+      margin-bottom: 0.75rem;
+      font-size: 0.78rem;
+    }
+    .translated-output {
+      margin-top: 0.35rem;
+      padding-top: 0.35rem;
+      border-top: 1px dashed var(--border-ink);
+      font-weight: 600;
+      color: var(--brand-primary);
+      width: 100%;
+    }
+
+    .reaction-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.38rem;
+      padding-top: 0.65rem;
+      border-top: 2px solid var(--bg-elevated);
+      align-items: center;
+    }
+
+    .comment-section {
+      margin-top: 0.75rem;
+      padding-top: 0.65rem;
+      border-top: 1.5px dashed var(--border-ink);
+    }
+    .comment-item {
+      background: var(--bg-canvas);
+      padding: 0.42rem 0.68rem;
+      border: 1.5px solid var(--border-ink);
+      border-radius: 4px;
+      margin-bottom: 0.38rem;
+      font-size: 0.85rem;
+    }
+
+    /* ==========================================================================
+       VIII. MARKETPLACE, MEDIA HUB, MULTI-THREAD DM & GRIDS
+       ========================================================================== */
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(235px, 1fr));
+      gap: 0.9rem;
+    }
+
+    .entity-card {
+      background: var(--bg-canvas);
+      border: 2px solid var(--border-ink);
+      border-radius: var(--radius-sharp);
+      padding: 0.9rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.45rem;
+    }
+
+    .market-price {
+      font-size: 1.15rem;
+      font-weight: 900;
+      color: var(--brand-emerald);
+    }
+
+    .dm-layout {
+      display: grid;
+      grid-template-columns: 205px 1fr;
+      gap: 0.85rem;
+    }
+
+    .dm-peer-list {
+      display: flex;
+      flex-direction: column;
+      gap: 0.45rem;
+    }
+
+    .dm-peer-item {
+      padding: 0.55rem 0.65rem;
+      border: 2px solid var(--border-ink);
+      border-radius: 4px;
+      background: var(--bg-canvas);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.4rem;
+      text-align: left;
+      font-size: 0.82rem;
+      font-weight: 800;
+      color: var(--ink-primary);
+    }
+    .dm-peer-item.active {
+      background: var(--brand-primary);
+      color: #FFFFFF;
+    }
+
+    .online-dot {
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      background: #22C55E;
+      border: 1px solid #111315;
+      display: inline-block;
+      flex-shrink: 0;
+    }
+    .offline-dot { background: #94A3B8; }
+
+    .message-thread {
+      height: 295px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 0.48rem;
+      padding: 0.72rem;
+      background: var(--bg-canvas);
+      border: 2px solid var(--border-ink);
+      border-radius: 4px;
+      margin-bottom: 0.65rem;
+    }
+
+    .msg-bubble {
+      padding: 0.48rem 0.72rem;
+      border: 1.5px solid var(--border-ink);
+      border-radius: 6px;
+      max-width: 82%;
+      font-size: 0.87rem;
+    }
+    .msg-self { align-self: flex-end; background: var(--brand-primary); color: #FFFFFF; }
+    .msg-peer { align-self: flex-start; background: var(--bg-surface); color: var(--ink-primary); }
+
+    .swatch-row { display: flex; gap: 0.45rem; flex-wrap: wrap; }
+    .swatch {
+      width: 28px; height: 28px;
+      border-radius: 4px;
+      border: 2px solid var(--border-ink);
+    }
+
+    /* ==========================================================================
+       IX. MODALS (STORY VIEWER, MARKETPLACE LISTING) & TOASTS
+       ========================================================================== */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(17, 19, 21, 0.78);
+      z-index: 300;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 1rem;
+    }
+    .modal-backdrop.open { display: flex; }
+
+    .modal-box {
+      width: 100%;
+      max-width: 480px;
+      background: var(--bg-surface);
+      border: 2px solid var(--border-ink);
+      box-shadow: 8px 8px 0px #000;
+      border-radius: var(--radius-sharp);
+      padding: 1.25rem;
+      position: relative;
+    }
+
+    .story-viewer-box {
+      width: 100%;
+      max-width: 420px;
+      min-height: 460px;
+      border: 3px solid #FFF;
+      border-radius: 10px;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.6);
+      padding: 1.25rem;
+      color: #FFFFFF;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      position: relative;
+    }
+
+    .story-progress-track {
+      width: 100%;
+      height: 5px;
+      background: rgba(255,255,255,0.3);
+      border-radius: 999px;
+      overflow: hidden;
+      margin-bottom: 0.85rem;
+    }
+    .story-progress-fill {
+      height: 100%;
+      width: 0%;
+      background: #FFFFFF;
+      transition: width 0.1s linear;
+    }
+
+    #toast-container {
+      position: fixed;
+      bottom: 1.25rem;
+      right: 1.25rem;
+      z-index: 400;
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+      max-width: 320px;
+    }
+    .toast {
+      background: var(--bg-surface);
+      color: var(--ink-primary);
+      border: 2px solid var(--border-ink);
+      box-shadow: var(--shadow-hard);
+      border-radius: var(--radius-sharp);
+      padding: 0.65rem 0.9rem;
+      font-size: 0.84rem;
+      font-weight: 800;
+      animation: slideIn 0.2s ease;
+    }
+    @keyframes slideIn {
+      from { transform: translateX(30px); opacity: 0; }
+      to { transform: translateX(0); opacity: 1; }
+    }
+
+    /* ==========================================================================
+       X. MOBILE BOTTOM NAVIGATION & RESPONSIVE BREAKPOINTS
+       ========================================================================== */
+    .mobile-bottom-nav {
+      display: none;
+      position: fixed;
+      bottom: 0; left: 0; right: 0;
+      z-index: 150;
+      background: var(--bg-surface);
+      border-top: 2px solid var(--border-ink);
+      padding: 0.4rem 0.25rem;
+      justify-content: space-around;
+    }
+    .mobile-nav-btn {
+      background: none;
+      border: 2px solid transparent;
+      border-radius: 6px;
+      padding: 0.35rem 0.55rem;
+      font-size: 0.72rem;
+      font-weight: 800;
+      color: var(--ink-primary);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.1rem;
+    }
+    .mobile-nav-btn.active {
+      background: var(--bg-elevated);
+      border-color: var(--border-ink);
+    }
+
+    @media (max-width: 1120px) {
+      .workspace-grid { grid-template-columns: 240px minmax(0, 1fr); }
+      .right-rail { display: none; }
+    }
+
+    @media (max-width: 768px) {
+      .workspace-grid { grid-template-columns: 1fr; padding: 0.75rem; padding-bottom: 5rem; }
+      .left-rail { display: none; }
+      .topbar { padding: 0.55rem 0.8rem; }
+      .search-bar, .db-status-pill { display: none; }
+      .dm-layout { grid-template-columns: 1fr; }
+      .mobile-bottom-nav { display: flex; }
+      #toast-container { bottom: 4.75rem; right: 0.75rem; left: 0.75rem; max-width: none; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ========================================================================
+       SECTION 1: CREDENTIAL & IDENTITY GATEWAY (SHA-256 ZERO-PASSWORD)
+       ======================================================================== -->
+  <section id="auth-gateway" aria-label="Authentication Gateway">
+    <div class="auth-panel">
+      <div class="brand-badge">● Serverless Collective Protocol v5.0</div>
+      <h1>SOCIAL CIRCLE</h1>
+      <p class="subtitle">
+        A production-grade, single-file serverless social platform powered by IndexedDB—with News Feed, Stories Viewer, Interactive Polls, Marketplace, Media Hub, Multi-Thread DMs, AI Post Synthesis, Profile Customization, and 8-Language Translation.
+      </p>
+
+      <div class="auth-tabs" role="tablist">
+        <button type="button" class="tab-btn active" id="tab-login" onclick="AuthController.switchTab('login')">Member Sign In</button>
+        <button type="button" class="tab-btn" id="tab-register" onclick="AuthController.switchTab('register')">Create Circle ID</button>
+      </div>
+
+      <form id="auth-form" onsubmit="AuthController.handleSubmit(event)">
+        <div class="form-group" id="group-fullname" style="display: none;">
+          <label for="auth-name">Full Collective Name</label>
+          <input type="text" id="auth-name" class="form-control" placeholder="e.g., Dr. Elena Rostova" />
+        </div>
+        <div class="form-group" id="group-handle" style="display: none;">
+          <label for="auth-handle">Public Handle (@username)</label>
+          <input type="text" id="auth-handle" class="form-control" placeholder="@elena_collective" />
+        </div>
+        <div class="form-group">
+          <label for="auth-email">Email Address or Handle</label>
+          <input type="text" id="auth-email" class="form-control" required placeholder="member@socialcircle.org" value="demo@socialcircle.org" />
+        </div>
+        <div class="form-group">
+          <label for="auth-password">Passphrase Credential (Not Stored)</label>
+          <input type="password" id="auth-password" class="form-control" required placeholder="••••••••" value="collective2026" />
+        </div>
+        <div class="form-group" id="group-bio" style="display: none;">
+          <label for="auth-bio">Manifesto / Bio</label>
+          <input type="text" id="auth-bio" class="form-control" placeholder="Building open communities & digital commons..." />
+        </div>
+        <button type="submit" class="btn btn-primary btn-block" id="auth-submit-btn">Enter Social Circle v5.0 →</button>
+      </form>
+
+      <div style="margin-top: 1.05rem; padding-top: 0.8rem; border-top: 2px solid var(--bg-elevated); font-size: 0.78rem; color: var(--ink-secondary); display: flex; justify-content: space-between; align-items: center; gap: 0.5rem;">
+        <span>Zero Plaintext Passwords • No DB Export</span>
+        <button type="button" class="btn btn-sm" onclick="AuthController.quickDemoLogin()">Instant Demo Access</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========================================================================
+       SECTION 2: MAIN SOCIAL CIRCLE v5.0 APPLICATION SHELL
+       ======================================================================== -->
+  <div id="app-shell">
+    <header class="topbar">
+      <div class="logo-lockup">
+        <div class="logo-circle">SC</div>
+        <span>SOCIAL CIRCLE <small style="font-size:0.65rem; color:var(--brand-secondary);">v5.0</small></span>
+      </div>
+
+      <div class="search-bar">
+        <input type="search" id="global-search" aria-label="Search Social Circle" placeholder="Search posts, @handles, polls, audio, or listings..." oninput="FeedEngine.renderFeed()" />
+      </div>
+
+      <div class="topbar-actions">
+        <span class="db-status-pill" title="IndexedDB Serverless Engine Online">
+          <span class="pulse-dot"></span> IndexedDB v5 Active
+        </span>
+        <button type="button" class="btn btn-sm" onclick="document.body.classList.toggle('dark-mode')" title="Toggle Dark/Light Theme">◐ Theme</button>
+        <button type="button" class="btn btn-accent btn-sm" onclick="AuthController.logout()">Sign Out</button>
+      </div>
+    </header>
+
+    <main class="workspace-grid">
+      <!-- LEFT RAIL -->
+      <aside class="left-rail">
+        <div class="card">
+          <div class="profile-banner" id="sidebar-banner"></div>
+          <div class="avatar-ring" id="sidebar-avatar" style="background: var(--brand-primary);">SC</div>
+          <div style="margin-top: 0.65rem;">
+            <h2 id="sidebar-name" style="font-size: 1.08rem; font-weight: 900;">Member Name</h2>
+            <div id="sidebar-handle" style="font-size: 0.8rem; color: var(--brand-primary); font-weight: 700;">@handle</div>
+            <p id="sidebar-bio" style="font-size: 0.8rem; color: var(--ink-secondary); margin-top: 0.4rem;"></p>
+          </div>
+          <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 0.35rem; margin-top: 0.85rem; padding-top: 0.7rem; border-top: 2px solid var(--bg-elevated); text-align: center;">
+            <div><div id="stat-posts" style="font-weight:900; font-size:1rem;">0</div><div style="font-size:0.64rem; text-transform:uppercase; font-weight:700; color:var(--ink-secondary);">Posts</div></div>
+            <div><div id="stat-friends" style="font-weight:900; font-size:1rem;">0</div><div style="font-size:0.64rem; text-transform:uppercase; font-weight:700; color:var(--ink-secondary);">Friends</div></div>
+            <div><div id="stat-solidarity" style="font-weight:900; font-size:1rem;">0</div><div style="font-size:0.64rem; text-transform:uppercase; font-weight:700; color:var(--ink-secondary);">Karma</div></div>
+          </div>
+          <button type="button" class="btn btn-sm btn-block" style="margin-top:0.75rem;" onclick="Router.showView('profile')">👤 Open Full Profile</button>
+        </div>
+
+        <div class="card">
+          <div class="card-header">Circle Channels</div>
+          <ul class="nav-menu">
+            <li class="nav-item active" onclick="FeedEngine.setFilter('all', this)"><span>🌐 Commons Feed</span><span class="badge-tag" id="count-all">0</span></li>
+            <li class="nav-item" onclick="FeedEngine.setFilter('polls', this)"><span>📊 Polls</span><span class="badge-tag" id="count-polls">0</span></li>
+            <li class="nav-item" onclick="FeedEngine.setFilter('ai', this)"><span>✨ AI Synthesized</span><span class="badge-tag" id="count-ai">0</span></li>
+            <li class="nav-item" onclick="FeedEngine.setFilter('audio', this)"><span>🎵 Audio & Music</span><span class="badge-tag" id="count-audio">0</span></li>
+            <li class="nav-item" onclick="FeedEngine.setFilter('scheduled', this)"><span>⏳ Scheduled</span><span class="badge-tag" id="count-scheduled">0</span></li>
+            <li class="nav-item" onclick="FeedEngine.setFilter('saved', this)"><span>🔖 Saved Posts</span><span class="badge-tag" id="count-saved">0</span></li>
+          </ul>
+        </div>
+      </aside>
+
+      <!-- CENTER MULTI-VIEW HUB -->
+      <section class="center-feed">
+        <div class="view-switcher" role="navigation" aria-label="Main Views">
+          <button type="button" class="tab-pill active" id="view-btn-feed" onclick="Router.showView('feed')">🏠 Feed</button>
+          <button type="button" class="tab-pill" id="view-btn-profile" onclick="Router.showView('profile')">👤 Profile</button>
+          <button type="button" class="tab-pill" id="view-btn-friends" onclick="Router.showView('friends')">👥 Friends</button>
+          <button type="button" class="tab-pill" id="view-btn-marketplace" onclick="Router.showView('marketplace')">🛒 Marketplace</button>
+          <button type="button" class="tab-pill" id="view-btn-mediahub" onclick="Router.showView('mediahub')">🎬 Media Hub</button>
+          <button type="button" class="tab-pill" id="view-btn-groups" onclick="Router.showView('groups')">🏛️ Groups</button>
+          <button type="button" class="tab-pill" id="view-btn-events" onclick="Router.showView('events')">📅 Events</button>
+          <button type="button" class="tab-pill" id="view-btn-messages" onclick="Router.showView('messages')">💬 Messages <span class="badge-count" id="badge-dm" style="display:none;">0</span></button>
+          <button type="button" class="tab-pill" id="view-btn-notifications" onclick="Router.showView('notifications')">🔔 Alerts <span class="badge-count" id="badge-notif" style="display:none;">0</span></button>
+        </div>
+
+        <!-- VIEW 1: NEWS FEED -->
+        <div id="view-feed">
+          <div class="card">
+            <div class="card-header">
+              <span>Circle Stories</span>
+              <span style="font-size: 0.72rem; color: var(--brand-secondary);">Click any story to view</span>
+            </div>
+            <div class="stories-strip" id="stories-strip"></div>
+          </div>
+
+          <!-- Omnichannel Composer -->
+          <div class="card">
+            <div class="card-header">
+              <span>Broadcast to the Collective</span>
+              <span style="font-size: 0.72rem; color: var(--brand-primary);">Media • Polls • AI • Scheduler</span>
+            </div>
+            <textarea id="post-content" class="composer-textarea" placeholder="Share an update, upload images/GIFs/audio, create a poll, or invoke the AI Synthesizer..."></textarea>
+
+            <!-- AI Synthesizer -->
+            <div class="drawer-box">
+              <div style="display:flex; justify-content:space-between; font-size:0.78rem; font-weight:800;">
+                <span>🧠 AI SOCIAL POST SYNTHESIZER</span>
+                <span style="color:var(--ink-secondary);">5 Tones</span>
+              </div>
+              <div style="display:flex; flex-wrap:wrap; gap:0.45rem; margin-top:0.45rem;">
+                <input type="text" id="ai-topic-input" class="form-control" style="flex:2; min-width:160px; padding:0.38rem 0.6rem; font-size:0.82rem;" placeholder="Topic (e.g., Local Commons, Synthwave)..." />
+                <select id="ai-tone-select" class="form-control" style="flex:1; min-width:120px; padding:0.38rem 0.5rem; font-size:0.82rem;">
+                  <option value="visionary">Visionary</option>
+                  <option value="solidarity">Solidarity</option>
+                  <option value="analytical">Professor / Thesis</option>
+                  <option value="poetic">Poetic</option>
+                  <option value="multilingual">Bilingual (EN/ES/FR)</option>
+                </select>
+                <button type="button" class="btn btn-ai btn-sm" onclick="AISocialEngine.generatePost()">⚡ Generate</button>
+              </div>
+            </div>
+
+            <!-- Interactive Poll Builder (Toggleable) -->
+            <div id="poll-builder-drawer" class="drawer-box" style="display:none;">
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.45rem; font-size:0.78rem; font-weight:800;">
+                <span>📊 INTERACTIVE POLL BUILDER</span>
+                <button type="button" class="btn btn-sm" onclick="ComposerController.togglePollBuilder(false)">✕ Close</button>
+              </div>
+              <input type="text" id="poll-question-input" class="form-control" style="margin-bottom:0.4rem; padding:0.38rem 0.6rem; font-size:0.84rem;" placeholder="Ask a question..." />
+              <div style="display:grid; grid-template-columns:1fr 1fr; gap:0.4rem;">
+                <input type="text" id="poll-opt-1" class="form-control" style="padding:0.35rem 0.55rem; font-size:0.82rem;" placeholder="Option 1" />
+                <input type="text" id="poll-opt-2" class="form-control" style="padding:0.35rem 0.55rem; font-size:0.82rem;" placeholder="Option 2" />
+                <input type="text" id="poll-opt-3" class="form-control" style="padding:0.35rem 0.55rem; font-size:0.82rem;" placeholder="Option 3 (optional)" />
+                <input type="text" id="poll-opt-4" class="form-control" style="padding:0.35rem 0.55rem; font-size:0.82rem;" placeholder="Option 4 (optional)" />
+              </div>
+            </div>
+
+            <div style="display:flex; flex-wrap:wrap; gap:0.5rem; align-items:center; margin-bottom:0.7rem; font-size:0.78rem; font-weight:800;">
+              <label for="post-schedule-time">⏰ Schedule:</label>
+              <input type="datetime-local" id="post-schedule-time" class="form-control" style="width:auto; padding:0.28rem 0.5rem; font-size:0.78rem;" />
+            </div>
+
+            <div id="attachment-preview" class="drawer-box" style="display:none; border-style:solid;">
+              <div style="display:flex; justify-content:space-between; align-items:center;">
+                <strong id="attachment-label" style="font-size:0.8rem;">Attached Media</strong>
+                <button type="button" class="btn btn-sm" onclick="ComposerController.clearAttachments()">✕ Remove</button>
+              </div>
+              <div id="attachment-render"></div>
+            </div>
+
+            <div class="media-toolbar">
+              <div style="display:flex; flex-wrap:wrap; gap:0.38rem;">
+                <label class="file-pill">🖼️ Image<input type="file" id="upload-image" accept="image/png,image/jpeg,image/webp" onchange="ComposerController.handleFile(event, 'image')" /></label>
+                <label class="file-pill">🎞️ GIF<input type="file" id="upload-gif" accept="image/gif" onchange="ComposerController.handleFile(event, 'gif')" /></label>
+                <label class="file-pill">🎵 Audio<input type="file" id="upload-audio" accept="audio/mp3,audio/mpeg,audio/wav,audio/ogg" onchange="ComposerController.handleFile(event, 'audio')" /></label>
+                <button type="button" class="btn btn-sm" onclick="ComposerController.togglePollBuilder()">📊 Poll</button>
+              </div>
+              <button type="button" class="btn btn-primary" onclick="ComposerController.publishPost()">Publish</button>
+            </div>
+          </div>
+
+          <div class="feed-filter-bar">
+            <div style="font-weight:800; font-size:0.8rem;">📡 ALGORITHM:</div>
+            <div style="display:flex; gap:0.32rem; flex-wrap:wrap;">
+              <button type="button" class="btn btn-sm btn-primary" id="algo-chronological" onclick="FeedEngine.setAlgorithm('chronological')">Chronological</button>
+              <button type="button" class="btn btn-sm" id="algo-solidarity" onclick="FeedEngine.setAlgorithm('solidarity')">Community Resonance</button>
+              <button type="button" class="btn btn-sm" id="algo-media" onclick="FeedEngine.setAlgorithm('media')">Rich Media First</button>
+            </div>
+          </div>
+
+          <div id="news-feed-container"></div>
+        </div>
+
+        <!-- VIEW 2: DEDICATED USER PROFILE -->
+        <div id="view-profile" style="display:none;">
+          <div class="card">
+            <div class="profile-banner-lg" id="profile-banner-lg"></div>
+            <div style="display:flex; align-items:flex-end; justify-content:space-between; flex-wrap:wrap; gap:0.75rem;">
+              <div class="avatar-ring avatar-ring-lg" id="profile-avatar-lg">SC</div>
+              <button type="button" class="btn btn-sm btn-primary" onclick="ProfileEngine.toggleEdit()">✏️ Edit Profile</button>
+            </div>
+            <div style="margin-top:0.7rem;">
+              <h2 id="profile-name-lg" style="font-size:1.35rem; font-weight:900;">Member Name</h2>
+              <div id="profile-handle-lg" style="color:var(--brand-primary); font-weight:700; font-size:0.88rem;">@handle</div>
+              <p id="profile-bio-lg" style="color:var(--ink-secondary); margin-top:0.4rem; font-size:0.9rem;"></p>
+            </div>
+
+            <div id="profile-edit-panel" class="drawer-box" style="display:none; margin-top:0.9rem; border-style:solid;">
+              <div style="font-weight:900; font-size:0.82rem; margin-bottom:0.55rem;">Customize Your Circle Identity</div>
+              <div class="form-group"><label>Display Name</label><input type="text" id="edit-prof-name" class="form-control" /></div>
+              <div class="form-group"><label>Handle</label><input type="text" id="edit-prof-handle" class="form-control" /></div>
+              <div class="form-group"><label>Bio</label><input type="text" id="edit-prof-bio" class="form-control" /></div>
+              <div class="form-group">
+                <label>Cover Banner Gradient</label>
+                <div class="swatch-row" id="banner-swatches"></div>
+              </div>
+              <div class="form-group">
+                <label>Avatar Accent Color</label>
+                <div class="swatch-row" id="avatar-swatches"></div>
+              </div>
+              <div style="display:flex; gap:0.5rem;">
+                <button type="button" class="btn btn-emerald btn-sm" onclick="ProfileEngine.saveProfile()">Save Changes</button>
+                <button type="button" class="btn btn-sm" onclick="ProfileEngine.toggleEdit(false)">Cancel</button>
+              </div>
+            </div>
+
+            <div style="display:flex; gap:0.4rem; flex-wrap:wrap; margin-top:1rem; padding-top:0.75rem; border-top:2px solid var(--bg-elevated);">
+              <button type="button" class="btn btn-sm btn-primary" id="ptab-posts" onclick="ProfileEngine.setTab('posts')">My Posts</button>
+              <button type="button" class="btn btn-sm" id="ptab-saved" onclick="ProfileEngine.setTab('saved')">Saved</button>
+              <button type="button" class="btn btn-sm" id="ptab-media" onclick="ProfileEngine.setTab('media')">Media Gallery</button>
+              <button type="button" class="btn btn-sm" id="ptab-friends" onclick="ProfileEngine.setTab('friends')">Friends</button>
+            </div>
+          </div>
+          <div id="profile-tab-content"></div>
+        </div>
+
+        <!-- VIEW 3: FRIENDS -->
+        <div id="view-friends" style="display:none;">
+          <div class="card">
+            <div class="card-header"><span>Circle Friends & Network</span><span class="badge-tag" style="background:#DCFCE7;">Peer Graph</span></div>
+            <div class="grid-2" id="friends-grid"></div>
+          </div>
+        </div>
+
+        <!-- VIEW 4: MARKETPLACE -->
+        <div id="view-marketplace" style="display:none;">
+          <div class="card">
+            <div class="card-header">
+              <span>Circle Marketplace</span>
+              <button type="button" class="btn btn-sm btn-emerald" onclick="MarketplaceEngine.openModal()">+ Create Listing</button>
+            </div>
+            <div style="display:flex; flex-wrap:wrap; gap:0.45rem; margin-bottom:0.9rem;">
+              <input type="search" id="market-search" class="form-control" style="flex:2; min-width:160px; padding:0.4rem 0.65rem;" placeholder="Search listings..." oninput="MarketplaceEngine.render()" />
+              <select id="market-cat-filter" class="form-control" style="flex:1; min-width:130px; padding:0.4rem 0.5rem;" onchange="MarketplaceEngine.render()">
+                <option value="All">All Categories</option>
+                <option value="Tech">Tech</option>
+                <option value="Audio">Audio</option>
+                <option value="Books">Books</option>
+                <option value="Design">Design</option>
+              </select>
+            </div>
+            <div class="grid-2" id="marketplace-grid"></div>
+          </div>
+        </div>
+
+        <!-- VIEW 5: MEDIA HUB -->
+        <div id="view-mediahub" style="display:none;">
+          <div class="card">
+            <div class="card-header"><span>Media & Watch Hub</span><span class="badge-tag" style="background:#FEF08A;">Gallery + Audio</span></div>
+            <h3 style="font-size:0.86rem; font-weight:900; margin-bottom:0.5rem;">🎵 Audio Tracks (MP3 / WAV)</h3>
+            <div id="mediahub-audio" style="margin-bottom:1.1rem;"></div>
+            <h3 style="font-size:0.86rem; font-weight:900; margin-bottom:0.5rem;">🖼️ Visual Gallery (Images & GIFs)</h3>
+            <div class="grid-2" id="mediahub-images"></div>
+          </div>
+        </div>
+
+        <!-- VIEW 6: GROUPS -->
+        <div id="view-groups" style="display:none;">
+          <div class="card">
+            <div class="card-header">
+              <span>Collective Groups</span>
+              <button type="button" class="btn btn-sm btn-purple" onclick="CommunityEngine.createGroup()">+ New Group</button>
+            </div>
+            <div class="grid-2" id="groups-grid"></div>
+          </div>
+        </div>
+
+        <!-- VIEW 7: EVENTS -->
+        <div id="view-events" style="display:none;">
+          <div class="card">
+            <div class="card-header">
+              <span>Upcoming Circle Events</span>
+              <button type="button" class="btn btn-sm btn-emerald" onclick="CommunityEngine.createEvent()">+ New Event</button>
+            </div>
+            <div class="grid-2" id="events-grid"></div>
+          </div>
+        </div>
+
+        <!-- VIEW 8: MULTI-THREAD DIRECT MESSAGES -->
+        <div id="view-messages" style="display:none;">
+          <div class="card">
+            <div class="card-header">
+              <span>Direct Messages</span>
+              <span style="font-size:0.72rem; color:var(--brand-emerald);" id="dm-active-peer-label">Conversation</span>
+            </div>
+            <div class="dm-layout">
+              <div class="dm-peer-list" id="dm-peer-list"></div>
+              <div>
+                <div class="message-thread" id="message-thread"></div>
+                <form onsubmit="CommunityEngine.sendMessage(event)" style="display:flex; gap:0.45rem;">
+                  <input type="text" id="dm-input" class="form-control" placeholder="Write a message..." required />
+                  <button type="submit" class="btn btn-primary">Send</button>
+                </form>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- VIEW 9: NOTIFICATIONS -->
+        <div id="view-notifications" style="display:none;">
+          <div class="card">
+            <div class="card-header">
+              <span>Activity Alerts</span>
+              <button type="button" class="btn btn-sm" onclick="CommunityEngine.clearNotifications()">Clear All</button>
+            </div>
+            <div id="notifications-list" style="display:flex; flex-direction:column; gap:0.45rem;"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- RIGHT RAIL -->
+      <aside class="right-rail">
+        <div class="card">
+          <div class="card-header"><span>v5.0 Plugin Kernel</span><span class="badge-tag" style="background:#DCFCE7;">10 Active</span></div>
+          <div id="plugin-list" style="display:flex; flex-direction:column; gap:0.45rem; font-size:0.78rem;"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">Global Feed Translator</div>
+          <p style="font-size:0.78rem; color:var(--ink-secondary); margin-bottom:0.55rem;">Default language for one-click post translation.</p>
+          <select id="global-target-lang" class="form-control" style="font-size:0.83rem; padding:0.38rem;">
+            <option value="en">English (EN)</option>
+            <option value="es">Español (ES)</option>
+            <option value="fr">Français (FR)</option>
+            <option value="de">Deutsch (DE)</option>
+            <option value="ja">日本語 (JA)</option>
+            <option value="ar">العربية (AR)</option>
+            <option value="pt">Português (PT)</option>
+            <option value="hi">हिन्दी (HI)</option>
+          </select>
+        </div>
+
+        <div class="card">
+          <div class="card-header">Local-First Privacy</div>
+          <p style="font-size:0.77rem; color:var(--ink-secondary); margin-bottom:0.7rem;">
+            Stored securely inside <strong>SocialCircleDB_v5</strong> in your browser. Zero plaintext passwords and no database export endpoints.
+          </p>
+          <button type="button" class="btn btn-sm btn-block" onclick="SeedEngine.injectSamplePosts()">+ Seed Extra Posts</button>
+        </div>
+      </aside>
+    </main>
+
+    <!-- MOBILE BOTTOM NAVIGATION -->
+    <nav class="mobile-bottom-nav" aria-label="Mobile Navigation">
+      <button type="button" class="mobile-nav-btn active" id="mnav-feed" onclick="Router.showView('feed')"><span>🏠</span><span>Feed</span></button>
+      <button type="button" class="mobile-nav-btn" id="mnav-friends" onclick="Router.showView('friends')"><span>👥</span><span>Friends</span></button>
+      <button type="button" class="mobile-nav-btn" id="mnav-marketplace" onclick="Router.showView('marketplace')"><span>🛒</span><span>Market</span></button>
+      <button type="button" class="mobile-nav-btn" id="mnav-messages" onclick="Router.showView('messages')"><span>💬</span><span>DMs</span></button>
+      <button type="button" class="mobile-nav-btn" id="mnav-profile" onclick="Router.showView('profile')"><span>👤</span><span>Profile</span></button>
+    </nav>
+  </div>
+
+  <!-- MODAL: STORY VIEWER -->
+  <div id="story-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-label="Story Viewer">
+    <div class="story-viewer-box" id="story-viewer-bg">
+      <div>
+        <div class="story-progress-track"><div class="story-progress-fill" id="story-progress-fill"></div></div>
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <strong id="story-viewer-author">Author</strong>
+          <button type="button" class="btn btn-sm" onclick="StoriesEngine.closeViewer()">✕ Close</button>
+        </div>
+      </div>
+      <div id="story-viewer-text" style="font-size:1.45rem; font-weight:900; line-height:1.3; text-align:center; padding:1rem;"></div>
+      <div style="display:flex; flex-direction:column; gap:0.5rem;">
+        <div style="display:flex; justify-content:space-between;">
+          <button type="button" class="btn btn-sm" onclick="StoriesEngine.step(-1)">← Prev</button>
+          <button type="button" class="btn btn-sm" onclick="StoriesEngine.step(1)">Next →</button>
+        </div>
+        <form onsubmit="StoriesEngine.reply(event)" style="display:flex; gap:0.4rem;">
+          <input type="text" id="story-reply-input" class="form-control" style="padding:0.35rem 0.6rem; font-size:0.82rem; color:#111315;" placeholder="Reply to story..." />
+          <button type="submit" class="btn btn-sm btn-accent">Send</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: CREATE MARKETPLACE LISTING -->
+  <div id="market-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-label="Create Listing">
+    <div class="modal-box">
+      <div class="card-header"><span>Create Marketplace Listing</span><button type="button" class="btn btn-sm" onclick="MarketplaceEngine.closeModal()">✕</button></div>
+      <form onsubmit="MarketplaceEngine.createListing(event)">
+        <div class="form-group"><label>Item Title</label><input type="text" id="mkt-title" class="form-control" required placeholder="e.g., Mechanical Keyboard" /></div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:0.5rem;">
+          <div class="form-group"><label>Price ($)</label><input type="number" id="mkt-price" class="form-control" required min="0" placeholder="75" /></div>
+          <div class="form-group"><label>Category</label>
+            <select id="mkt-cat" class="form-control"><option>Tech</option><option>Audio</option><option>Books</option><option>Design</option></select>
+          </div>
+        </div>
+        <div class="form-group"><label>Condition</label>
+          <select id="mkt-cond" class="form-control"><option>Like New</option><option>Good</option><option>Brand New</option><option>Vintage</option></select>
+        </div>
+        <div class="form-group"><label>Description</label><input type="text" id="mkt-desc" class="form-control" required placeholder="Short details & pickup info..." /></div>
+        <button type="submit" class="btn btn-emerald btn-block">Publish Listing</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- TOAST ALERTS CONTAINER -->
+  <div id="toast-container" aria-live="polite"></div>
+
+  <!-- ========================================================================
+       SECTION 3: MODULAR JAVASCRIPT KERNEL (SOCIAL CIRCLE v5.0)
+       ======================================================================== -->
+  <script>
+    /** Toast utility for sleek Neo-Brutalist alerts */
+    const Toast = {
+      show(message) {
+        const container = document.getElementById('toast-container');
+        if (!container) return;
+        const el = document.createElement('div');
+        el.className = 'toast';
+        el.textContent = message;
+        container.appendChild(el);
+        setTimeout(() => el.remove(), 3200);
+      }
+    };
+
+    /** MODULE 1: IndexedDB Wrapper */
+    class IndexedDBWrapper {
+      constructor(dbName = 'SocialCircleDB_v5', version = 1) {
+        this.dbName = dbName;
+        this.version = version;
+        this.db = null;
+      }
+      async init() {
+        return new Promise((resolve, reject) => {
+          const req = indexedDB.open(this.dbName, this.version);
+          req.onupgradeneeded = (e) => {
+            const db = e.target.result;
+            ['users','posts','stories','friends','groups','events','messages','notifications','listings','session'].forEach(name => {
+              if (!db.objectStoreNames.contains(name)) {
+                const keyPath = name === 'users' ? 'email' : (name === 'session' ? 'key' : 'id');
+                db.createObjectStore(name, { keyPath });
+              }
+            });
+          };
+          req.onsuccess = (e) => { this.db = e.target.result; resolve(this.db); };
+          req.onerror = (e) => reject(e.target.error);
+        });
+      }
+      put(s, data) { return new Promise((res, rej) => { const r = this.db.transaction(s,'readwrite').objectStore(s).put(data); r.onsuccess=()=>res(data); r.onerror=()=>rej(r.error); }); }
+      get(s, key) { return new Promise((res, rej) => { const r = this.db.transaction(s,'readonly').objectStore(s).get(key); r.onsuccess=()=>res(r.result); r.onerror=()=>rej(r.error); }); }
+      getAll(s) { return new Promise((res, rej) => { const r = this.db.transaction(s,'readonly').objectStore(s).getAll(); r.onsuccess=()=>res(r.result||[]); r.onerror=()=>rej(r.error); }); }
+      delete(s, key) { return new Promise((res, rej) => { const r = this.db.transaction(s,'readwrite').objectStore(s).delete(key); r.onsuccess=()=>res(true); r.onerror=()=>rej(r.error); }); }
+      clearStore(s) { return new Promise((res, rej) => { const r = this.db.transaction(s,'readwrite').objectStore(s).clear(); r.onsuccess=()=>res(true); r.onerror=()=>rej(r.error); }); }
+    }
+    const DB = new IndexedDBWrapper('SocialCircleDB_v5', 1);
+
+    /** MODULE 2: Plugin Registry */
+    const PluginRegistry = {
+      plugins: [
+        { name: 'IndexedDB v5 Engine', desc: 'Local posts, polls, market & media' },
+        { name: 'Zero-Password Crypto', desc: 'SHA-256 non-reversible check' },
+        { name: 'Interactive Poll Engine', desc: 'Live voting & % progress bars' },
+        { name: 'Profile Studio', desc: 'Editable bio, banner & avatar' },
+        { name: 'Marketplace Module', desc: 'Listings + Message Seller DM' },
+        { name: 'Story Viewer Modal', desc: 'Auto-advancing carousel + reply' },
+        { name: 'Multi-Thread DMs', desc: 'Per-peer threads & online status' },
+        { name: 'Media & Watch Hub', desc: 'Unified audio deck & image wall' },
+        { name: 'Universal Translator', desc: '8-language instant translation' },
+        { name: 'AI Post Synthesizer', desc: '5-tone profile-aware composer' }
+      ],
+      renderSidebar() {
+        const el = document.getElementById('plugin-list');
+        if (!el) return;
+        el.innerHTML = this.plugins.map(p => `
+          <div style="padding:0.35rem 0.5rem; background:var(--bg-canvas); border:1.5px solid var(--border-ink); border-radius:4px;">
+            <div style="display:flex; justify-content:space-between; font-weight:800;"><span>${p.name}</span><span style="color:var(--brand-emerald);">●</span></div>
+            <div style="font-size:0.7rem; color:var(--ink-secondary);">${p.desc}</div>
+          </div>
+        `).join('');
+      }
+    };
+
+    /** MODULE 3: Router */
+    const Router = {
+      views: ['feed','profile','friends','marketplace','mediahub','groups','events','messages','notifications'],
+      showView(name) {
+        this.views.forEach(v => {
+          const el = document.getElementById(`view-${v}`);
+          if (el) el.style.display = v === name ? 'block' : 'none';
+          document.getElementById(`view-btn-${v}`)?.classList.toggle('active', v === name);
+          document.getElementById(`mnav-${v}`)?.classList.toggle('active', v === name);
+        });
+        if (name === 'profile') ProfileEngine.render();
+        if (name === 'friends') CommunityEngine.renderFriends();
+        if (name === 'marketplace') MarketplaceEngine.render();
+        if (name === 'mediahub') MediaHubEngine.render();
+        if (name === 'groups') CommunityEngine.renderGroups();
+        if (name === 'events') CommunityEngine.renderEvents();
+        if (name === 'messages') CommunityEngine.renderMessages();
+        if (name === 'notifications') CommunityEngine.renderNotifications(true);
+      }
+    };
+
+    /** MODULE 4: Auth Controller */
+    const AuthController = {
+      mode: 'login',
+      currentUser: null,
+      switchTab(mode) {
+        this.mode = mode;
+        document.getElementById('tab-login').classList.toggle('active', mode === 'login');
+        document.getElementById('tab-register').classList.toggle('active', mode === 'register');
+        const isReg = mode === 'register';
+        ['group-fullname','group-handle','group-bio'].forEach(id => document.getElementById(id).style.display = isReg ? 'block' : 'none');
+        document.getElementById('auth-submit-btn').textContent = isReg ? 'Register & Enter Social Circle v5.0 →' : 'Enter Social Circle v5.0 →';
+      },
+      async deriveDigest(email, pass) {
+        if (window.crypto?.subtle) {
+          const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`${email}::sc-v5::${pass}`));
+          return Array.from(new Uint8Array(hash)).map(b => b.toString(16).padStart(2,'0')).join('');
+        }
+        return 'sc_v5_' + btoa(email + ':' + pass.length);
+      },
+      async handleSubmit(e) {
+        e.preventDefault();
+        const email = document.getElementById('auth-email').value.trim().toLowerCase();
+        const pass = document.getElementById('auth-password').value;
+        const digest = await this.deriveDigest(email, pass);
+        if (this.mode === 'register') {
+          const name = document.getElementById('auth-name').value.trim() || 'Collective Citizen';
+          let handle = document.getElementById('auth-handle').value.trim() || `@${email.split('@')[0]}`;
+          if (!handle.startsWith('@')) handle = '@' + handle;
+          const bio = document.getElementById('auth-bio').value.trim() || 'Contributing to the Social Circle digital commons.';
+          const user = { email, digest, name, handle, bio, banner: 'linear-gradient(135deg,#0F4C81,#D95D39)', avatarColor: '#0F4C81', joinedAt: Date.now() };
+          await DB.put('users', user);
+          await this.establishSession(user);
+        } else {
+          let user = await DB.get('users', email);
+          if (!user && email === 'demo@socialcircle.org') user = await this.createDemoUser();
+          if (!user) return Toast.show('Account not found. Try Create Circle ID or Instant Demo.');
+          if (user.digest && user.digest !== digest) return Toast.show('Invalid passphrase credential.');
+          await this.establishSession(user);
+        }
+      },
+      async createDemoUser() {
+        const email = 'demo@socialcircle.org';
+        const user = {
+          email,
+          digest: await this.deriveDigest(email, 'collective2026'),
+          name: 'Prof. Julian Vance',
+          handle: '@julian_commons',
+          bio: 'Architecting decentralized public squares, open-source culture & collective intelligence.',
+          banner: 'linear-gradient(135deg,#0F4C81,#D95D39)',
+          avatarColor: '#0F4C81',
+          joinedAt: Date.now()
+        };
+        await DB.put('users', user);
+        return user;
+      },
+      async quickDemoLogin() { await this.establishSession(await this.createDemoUser()); },
+      async establishSession(user) {
+        const { digest, ...safeUser } = user;
+        this.currentUser = safeUser;
+        await DB.put('session', { key: 'activeUser', user: safeUser });
+        document.getElementById('auth-gateway').style.display = 'none';
+        document.getElementById('app-shell').style.display = 'flex';
+        this.hydrateProfileUI();
+        if ((await DB.getAll('posts')).length === 0) await SeedEngine.injectAllDefaults();
+        else {
+          await StoriesEngine.render();
+          await FeedEngine.renderFeed();
+          await CommunityEngine.updateStats();
+          await CommunityEngine.refreshBadges();
+        }
+        Toast.show(`Welcome back, ${safeUser.name}!`);
+      },
+      hydrateProfileUI() {
+        const u = this.currentUser;
+        if (!u) return;
+        const initials = u.name.split(' ').map(n => n[0]).join('').substring(0,2).toUpperCase();
+        const banner = u.banner || 'linear-gradient(135deg,#0F4C81,#D95D39)';
+        const avColor = u.avatarColor || '#0F4C81';
+        document.getElementById('sidebar-avatar').textContent = initials;
+        document.getElementById('sidebar-avatar').style.background = avColor;
+        document.getElementById('sidebar-banner').style.background = banner;
+        document.getElementById('sidebar-name').textContent = u.name;
+        document.getElementById('sidebar-handle').textContent = u.handle;
+        document.getElementById('sidebar-bio').textContent = u.bio;
+      },
+      async logout() {
+        await DB.delete('session', 'activeUser');
+        this.currentUser = null;
+        document.getElementById('app-shell').style.display = 'none';
+        document.getElementById('auth-gateway').style.display = 'flex';
+      }
+    };
+
+    /** MODULE 5: Profile Engine */
+    const ProfileEngine = {
+      activeTab: 'posts',
+      banners: [
+        'linear-gradient(135deg,#0F4C81,#D95D39)',
+        'linear-gradient(135deg,#15803D,#0F4C81)',
+        'linear-gradient(135deg,#6D28D9,#BE185D)',
+        'linear-gradient(135deg,#D97706,#1E1B4B)'
+      ],
+      colors: ['#0F4C81','#D95D39','#15803D','#6D28D9','#BE185D','#111315'],
+      selectedBanner: null,
+      selectedColor: null,
+      toggleEdit(force) {
+        const panel = document.getElementById('profile-edit-panel');
+        const show = force !== undefined ? force : panel.style.display === 'none';
+        panel.style.display = show ? 'block' : 'none';
+        if (show) {
+          const u = AuthController.currentUser;
+          document.getElementById('edit-prof-name').value = u.name;
+          document.getElementById('edit-prof-handle').value = u.handle;
+          document.getElementById('edit-prof-bio').value = u.bio;
+          this.selectedBanner = u.banner || this.banners[0];
+          this.selectedColor = u.avatarColor || this.colors[0];
+          document.getElementById('banner-swatches').innerHTML = this.banners.map(b =>
+            `<button type="button" class="swatch" style="background:${b};" onclick="ProfileEngine.selectedBanner='${b}';Toast.show('Banner selected')"></button>`
+          ).join('');
+          document.getElementById('avatar-swatches').innerHTML = this.colors.map(c =>
+            `<button type="button" class="swatch" style="background:${c};" onclick="ProfileEngine.selectedColor='${c}';Toast.show('Avatar color selected')"></button>`
+          ).join('');
+        }
+      },
+      async saveProfile() {
+        const u = await DB.get('users', AuthController.currentUser.email);
+        const name = document.getElementById('edit-prof-name').value.trim() || u.name;
+        let handle = document.getElementById('edit-prof-handle').value.trim() || u.handle;
+        if (!handle.startsWith('@')) handle = '@' + handle;
+        const bio = document.getElementById('edit-prof-bio').value.trim() || u.bio;
+        const updated = { ...u, name, handle, bio, banner: this.selectedBanner, avatarColor: this.selectedColor };
+        await DB.put('users', updated);
+        const { digest, ...safeUser } = updated;
+        AuthController.currentUser = safeUser;
+        await DB.put('session', { key: 'activeUser', user: safeUser });
+        AuthController.hydrateProfileUI();
+        this.toggleEdit(false);
+        this.render();
+        Toast.show('Profile updated!');
+      },
+      setTab(tab) {
+        this.activeTab = tab;
+        ['posts','saved','media','friends'].forEach(t => document.getElementById(`ptab-${t}`).classList.toggle('btn-primary', t === tab));
+        this.renderTabContent();
+      },
+      async render() {
+        const u = AuthController.currentUser;
+        if (!u) return;
+        const initials = u.name.split(' ').map(n => n[0]).join('').substring(0,2).toUpperCase();
+        document.getElementById('profile-banner-lg').style.background = u.banner || this.banners[0];
+        document.getElementById('profile-avatar-lg').textContent = initials;
+        document.getElementById('profile-avatar-lg').style.background = u.avatarColor || this.colors[0];
+        document.getElementById('profile-name-lg').textContent = u.name;
+        document.getElementById('profile-handle-lg').textContent = u.handle;
+        document.getElementById('profile-bio-lg').textContent = u.bio;
+        await this.renderTabContent();
+      },
+      async renderTabContent() {
+        const box = document.getElementById('profile-tab-content');
+        const allPosts = await DB.getAll('posts');
+        if (this.activeTab === 'posts') {
+          const mine = allPosts.filter(p => p.authorEmail === AuthController.currentUser.email).sort((a,b) => (b.pinned?1:0)-(a.pinned?1:0) || b.createdAt - a.createdAt);
+          box.innerHTML = mine.length ? mine.map(p => FeedEngine.renderPostCard(p)).join('') : `<div class="card">No posts yet.</div>`;
+        } else if (this.activeTab === 'saved') {
+          const saved = allPosts.filter(p => p.saved);
+          box.innerHTML = saved.length ? saved.map(p => FeedEngine.renderPostCard(p)).join('') : `<div class="card">No saved posts.</div>`;
+        } else if (this.activeTab === 'media') {
+          const media = allPosts.filter(p => p.media);
+          box.innerHTML = `<div class="card"><div class="grid-2">${media.length ? media.map(p => p.media.type === 'audio' ? `<div class="audio-deck"><div class="audio-deck-title">${UniversalTranslator.escapeHTML(p.media.name)}</div><audio controls src="${p.media.dataUrl}"></audio></div>` : `<div class="post-media-box"><img src="${p.media.dataUrl}" alt="${UniversalTranslator.escapeHTML(p.media.name)}" /></div>`).join('') : 'No media uploaded yet.'}</div></div>`;
+        } else {
+          const fr = (await DB.getAll('friends')).filter(f => f.connected);
+          box.innerHTML = `<div class="card"><div class="grid-2">${fr.map(f => `<div class="entity-card"><strong>${UniversalTranslator.escapeHTML(f.name)}</strong><div style="font-size:0.78rem; color:var(--brand-primary);">${UniversalTranslator.escapeHTML(f.handle)}</div></div>`).join('')}</div></div>`;
+        }
+      }
+    };
+
+    /** MODULE 6: Stories Engine with Modal Viewer */
+    const StoriesEngine = {
+      list: [],
+      index: 0,
+      timer: null,
+      async addStory() {
+        const text = prompt('Enter a short Circle Story update:');
+        if (!text || !text.trim()) return;
+        const bgs = ['linear-gradient(135deg,#0F4C81,#15803D)','linear-gradient(135deg,#D95D39,#6D28D9)','linear-gradient(135deg,#1E1B4B,#0F4C81)','linear-gradient(135deg,#B45309,#D95D39)'];
+        await DB.put('stories', { id: 'st_'+Date.now(), author: AuthController.currentUser.name, text: text.trim().substring(0,90), bg: bgs[Math.floor(Math.random()*bgs.length)], createdAt: Date.now() });
+        await CommunityEngine.pushNotification(`Posted a Circle Story: "${text.trim().substring(0,28)}..."`);
+        await this.render();
+        Toast.show('Story published!');
+      },
+      async render() {
+        const strip = document.getElementById('stories-strip');
+        if (!strip) return;
+        this.list = (await DB.getAll('stories')).sort((a,b) => b.createdAt - a.createdAt);
+        strip.innerHTML = `
+          <div class="story-card story-card-add" onclick="StoriesEngine.addStory()"><div style="font-size:1.5rem;">＋</div><div>Add Story</div></div>
+          ${this.list.map((s, i) => `
+            <div class="story-card" style="background:${s.bg};" onclick="StoriesEngine.openViewer(${i})">
+              <div>${UniversalTranslator.escapeHTML(s.text)}</div>
+              <div style="font-size:0.66rem; opacity:0.9;">${UniversalTranslator.escapeHTML(s.author)}</div>
+            </div>
+          `).join('')}
+        `;
+      },
+      openViewer(i) {
+        if (!this.list.length) return;
+        this.index = i;
+        document.getElementById('story-modal').classList.add('open');
+        this.showCurrent();
+      },
+      showCurrent() {
+        const s = this.list[this.index];
+        if (!s) return this.closeViewer();
+        document.getElementById('story-viewer-bg').style.background = s.bg;
+        document.getElementById('story-viewer-author').textContent = s.author;
+        document.getElementById('story-viewer-text').textContent = s.text;
+        const fill = document.getElementById('story-progress-fill');
+        fill.style.width = '0%';
+        clearInterval(this.timer);
+        let pct = 0;
+        this.timer = setInterval(() => {
+          pct += 2;
+          fill.style.width = pct + '%';
+          if (pct >= 100) this.step(1);
+        }, 120);
+      },
+      step(dir) {
+        this.index = (this.index + dir + this.list.length) % this.list.length;
+        this.showCurrent();
+      },
+      closeViewer() {
+        clearInterval(this.timer);
+        document.getElementById('story-modal').classList.remove('open');
+      },
+      async reply(e) {
+        e.preventDefault();
+        const input = document.getElementById('story-reply-input');
+        const txt = input.value.trim();
+        if (!txt) return;
+        const s = this.list[this.index];
+        await CommunityEngine.pushNotification(`Replied to ${s.author}'s story: "${txt}"`);
+        input.value = '';
+        Toast.show(`Reply sent to ${s.author}!`);
+      }
+    };
+
+    /** MODULE 7: AI Social Engine */
+    const AISocialEngine = {
+      generatePost() {
+        const u = AuthController.currentUser || { name: 'Member', handle: '@member', bio: 'community builder' };
+        const topic = document.getElementById('ai-topic-input').value.trim() || 'Open Digital Commons';
+        const tone = document.getElementById('ai-tone-select').value;
+        const map = {
+          visionary: `🌐 [AI SYNTHESIS • VISIONARY]\nExploring "${topic}" through the lens of ${u.bio.toLowerCase()}\nLocal-first platforms restore digital autonomy and deepen real connection. #SocialCircle`,
+          solidarity: `🤝 [AI SYNTHESIS • SOLIDARITY]\nSpotlight on ${topic}: share your resources, art, and ideas with the circle—no opaque algorithms. — ${u.handle}`,
+          analytical: `📐 [AI SYNTHESIS • THESIS]\n1. Topic: ${topic}\n2. Insight: Local IndexedDB persistence gives creators full custody of text, polls, and media.\n3. Conclusion: Cooperative web design wins.`,
+          poetic: `✨ [AI SYNTHESIS • VERSE]\nIn the quiet hum of ${topic}, we weave a circle without walls—every image a window, every song a shared heartbeat.`,
+          multilingual: `🌍 [AI SYNTHESIS • MULTILINGUAL]\n🇬🇧 EN: Exploring "${topic}" together.\n🇪🇸 ES: Explorando "${topic}" juntos.\n🇫🇷 FR: Explorer "${topic}" ensemble.`
+        };
+        const ta = document.getElementById('post-content');
+        ta.value = map[tone] || map.visionary;
+        ta.dataset.aiGenerated = 'true';
+        ta.focus();
+        Toast.show('AI draft generated!');
+      }
+    };
+
+    /** MODULE 8: Composer Controller (Media + Polls + Scheduler) */
+    const ComposerController = {
+      currentMedia: null,
+      pollOpen: false,
+      togglePollBuilder(force) {
+        this.pollOpen = force !== undefined ? force : !this.pollOpen;
+        document.getElementById('poll-builder-drawer').style.display = this.pollOpen ? 'block' : 'none';
+      },
+      handleFile(e, type) {
+        const file = e.target.files[0];
+        if (!file) return;
+        if (file.size > 25 * 1024 * 1024) return Toast.show('File exceeds 25MB limit.');
+        const reader = new FileReader();
+        reader.onload = ev => { this.currentMedia = { type, name: file.name, dataUrl: ev.target.result }; this.renderPreview(); };
+        reader.readAsDataURL(file);
+      },
+      renderPreview() {
+        const box = document.getElementById('attachment-preview');
+        const render = document.getElementById('attachment-render');
+        if (!this.currentMedia) { box.style.display='none'; render.innerHTML=''; return; }
+        box.style.display='block';
+        document.getElementById('attachment-label').textContent = `Attached ${this.currentMedia.type.toUpperCase()}: ${this.currentMedia.name}`;
+        render.innerHTML = this.currentMedia.type === 'audio'
+          ? `<audio controls src="${this.currentMedia.dataUrl}" style="width:100%;margin-top:0.4rem;"></audio>`
+          : `<img src="${this.currentMedia.dataUrl}" style="max-width:100%;max-height:220px;margin-top:0.4rem;border:2px solid var(--border-ink);" />`;
+      },
+      clearAttachments() {
+        this.currentMedia = null;
+        ['upload-image','upload-gif','upload-audio'].forEach(id => document.getElementById(id).value = '');
+        this.renderPreview();
+      },
+      async publishPost() {
+        const ta = document.getElementById('post-content');
+        const content = ta.value.trim();
+        let poll = null;
+        if (this.pollOpen) {
+          const q = document.getElementById('poll-question-input').value.trim();
+          const opts = ['poll-opt-1','poll-opt-2','poll-opt-3','poll-opt-4'].map(id => document.getElementById(id).value.trim()).filter(Boolean);
+          if (q && opts.length >= 2) {
+            poll = { question: q, options: opts.map(text => ({ text, votes: 0 })), userVoted: null };
+          }
+        }
+        if (!content && !this.currentMedia && !poll) return Toast.show('Add text, media, or a poll first.');
+        const now = Date.now();
+        const sched = document.getElementById('post-schedule-time').value;
+        const publishAt = sched ? new Date(sched).getTime() : now;
+        const status = publishAt > now + 5000 ? 'scheduled' : 'published';
+        await DB.put('posts', {
+          id: 'post_' + now + '_' + Math.random().toString(36).slice(2,6),
+          authorName: AuthController.currentUser.name,
+          authorHandle: AuthController.currentUser.handle,
+          authorEmail: AuthController.currentUser.email,
+          content, media: this.currentMedia ? {...this.currentMedia} : null, poll,
+          isAI: ta.dataset.aiGenerated === 'true',
+          saved: false, pinned: false, createdAt: now, publishAt, status,
+          reactions: { solidarity: 1, love: 0, insight: 0 }, comments: []
+        });
+        await CommunityEngine.pushNotification(status === 'scheduled' ? 'Post scheduled in queue.' : 'Your broadcast is live!');
+        Toast.show(status === 'scheduled' ? 'Broadcast scheduled!' : 'Broadcast published!');
+        ta.value = ''; ta.dataset.aiGenerated = 'false';
+        document.getElementById('post-schedule-time').value = '';
+        ['poll-question-input','poll-opt-1','poll-opt-2','poll-opt-3','poll-opt-4'].forEach(id => document.getElementById(id).value = '');
+        this.togglePollBuilder(false);
+        this.clearAttachments();
+        await FeedEngine.renderFeed();
+      }
+    };
+
+    /** MODULE 9: Universal Translator */
+    const UniversalTranslator = {
+      langNames: { en:'English', es:'Español', fr:'Français', de:'Deutsch', ja:'日本語', ar:'العربية', pt:'Português', hi:'हिन्दी' },
+      async translatePost(id) {
+        const lang = document.getElementById(`lang-select-${id}`).value;
+        const out = document.getElementById(`translation-out-${id}`);
+        const post = await DB.get('posts', id);
+        if (!post || !post.content) return;
+        out.style.display = 'block';
+        out.textContent = `⏳ Translating to ${this.langNames[lang]}...`;
+        try {
+          const res = await fetch(`https://api.mymemory.translated.net/get?q=${encodeURIComponent(post.content.slice(0,480))}&langpair=Autodetect|${lang}`);
+          const data = await res.json();
+          if (data?.responseData?.translatedText) {
+            out.innerHTML = `<strong>[${this.langNames[lang]}]:</strong> ${this.escapeHTML(data.responseData.translatedText)}`;
+            return;
+          }
+          throw new Error();
+        } catch {
+          out.innerHTML = `<strong>[${this.langNames[lang]}]:</strong> ${this.escapeHTML(post.content)}`;
+        }
+      },
+      escapeHTML(str) { return String(str||'').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])); }
+    };
+
+    /** MODULE 10: Feed Engine (Polls, Edit, Pin, Repost, Scheduler) */
+    const FeedEngine = {
+      activeFilter: 'all',
+      activeAlgorithm: 'chronological',
+      setFilter(f, el) {
+        this.activeFilter = f;
+        document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+        if (el) el.classList.add('active');
+        Router.showView('feed');
+        this.renderFeed();
+      },
+      setAlgorithm(algo) {
+        this.activeAlgorithm = algo;
+        ['chronological','solidarity','media'].forEach(a => document.getElementById(`algo-${a}`)?.classList.toggle('btn-primary', a === algo));
+        this.renderFeed();
+      },
+      async checkScheduledQueue() {
+        const all = await DB.getAll('posts');
+        let promoted = false;
+        for (const p of all) {
+          if (p.status === 'scheduled' && p.publishAt <= Date.now()) { p.status = 'published'; await DB.put('posts', p); promoted = true; }
+        }
+        if (promoted) { Toast.show('Scheduled post is now live!'); await this.renderFeed(); }
+      },
+      async votePoll(postId, optIdx) {
+        const post = await DB.get('posts', postId);
+        if (!post || !post.poll) return;
+        if (post.poll.userVoted !== null && post.poll.userVoted !== undefined) {
+          post.poll.options[post.poll.userVoted].votes = Math.max(0, post.poll.options[post.poll.userVoted].votes - 1);
+        }
+        post.poll.options[optIdx].votes += 1;
+        post.poll.userVoted = optIdx;
+        await DB.put('posts', post);
+        Toast.show('Poll vote recorded!');
+        await this.renderFeed();
+      },
+      async react(id, type) {
+        const p = await DB.get('posts', id);
+        if (!p) return;
+        p.reactions = p.reactions || { solidarity:0, love:0, insight:0 };
+        p.reactions[type] = (p.reactions[type]||0) + 1;
+        await DB.put('posts', p);
+        await this.renderFeed();
+      },
+      async toggleSave(id) {
+        const p = await DB.get('posts', id);
+        if (!p) return;
+        p.saved = !p.saved;
+        await DB.put('posts', p);
+        Toast.show(p.saved ? 'Saved to bookmarks.' : 'Removed from saved.');
+        await this.renderFeed();
+      },
+      async togglePin(id) {
+        const p = await DB.get('posts', id);
+        if (!p) return;
+        p.pinned = !p.pinned;
+        await DB.put('posts', p);
+        Toast.show(p.pinned ? 'Post pinned to top!' : 'Post unpinned.');
+        await this.renderFeed();
+        if (document.getElementById('view-profile').style.display === 'block') ProfileEngine.renderTabContent();
+      },
+      async editPost(id) {
+        const p = await DB.get('posts', id);
+        if (!p) return;
+        const updated = prompt('Edit your post text:', p.content || '');
+        if (updated === null) return;
+        p.content = updated.trim();
+        await DB.put('posts', p);
+        Toast.show('Post updated.');
+        await this.renderFeed();
+      },
+      async repost(id) {
+        const p = await DB.get('posts', id);
+        if (!p) return;
+        const now = Date.now();
+        await DB.put('posts', {
+          ...p,
+          id: 'post_' + now + '_rp',
+          authorName: AuthController.currentUser.name,
+          authorHandle: AuthController.currentUser.handle,
+          authorEmail: AuthController.currentUser.email,
+          repostedFrom: p.authorHandle,
+          pinned: false,
+          createdAt: now,
+          publishAt: now,
+          reactions: { solidarity: 1, love: 0, insight: 0 },
+          comments: []
+        });
+        Toast.show(`Reposted ${p.authorHandle}!`);
+        await this.renderFeed();
+      },
+      async addComment(e, id) {
+        e.preventDefault();
+        const input = document.getElementById(`comment-input-${id}`);
+        const text = input.value.trim();
+        if (!text) return;
+        const p = await DB.get('posts', id);
+        if (!p) return;
+        p.comments = p.comments || [];
+        p.comments.push({ author: AuthController.currentUser.name, handle: AuthController.currentUser.handle, text, timestamp: Date.now() });
+        await DB.put('posts', p);
+        await this.renderFeed();
+      },
+      async deletePost(id) { await DB.delete('posts', id); Toast.show('Post deleted.'); await this.renderFeed(); },
+      totalKarma(p) { const r = p.reactions||{}; return (r.solidarity||0)+(r.love||0)+(r.insight||0); },
+      renderPostCard(post) {
+        const defaultLang = document.getElementById('global-target-lang')?.value || 'es';
+        const r = post.reactions || { solidarity:0, love:0, insight:0 };
+        const initials = (post.authorName||'SC').split(' ').map(n=>n[0]).join('').slice(0,2).toUpperCase();
+        const timeStr = new Date(post.publishAt||post.createdAt).toLocaleString([], {month:'short', day:'numeric', hour:'2-digit', minute:'2-digit'});
+        const isMine = AuthController.currentUser && post.authorEmail === AuthController.currentUser.email;
+
+        let mediaHTML = '';
+        if (post.media) {
+          mediaHTML = post.media.type === 'audio'
+            ? `<div class="audio-deck"><div class="audio-deck-title"><span>🎵 ${UniversalTranslator.escapeHTML(post.media.name)}</span><span>LOSSLESS</span></div><audio controls src="${post.media.dataUrl}"></audio></div>`
+            : `<div class="post-media-box"><img src="${post.media.dataUrl}" alt="${UniversalTranslator.escapeHTML(post.media.name)}" loading="lazy" /></div>`;
+        }
+
+        let pollHTML = '';
+        if (post.poll) {
+          const total = post.poll.options.reduce((s, o) => s + o.votes, 0);
+          pollHTML = `
+            <div class="poll-box">
+              <div class="poll-question">📊 ${UniversalTranslator.escapeHTML(post.poll.question)}</div>
+              ${post.poll.options.map((opt, idx) => {
+                const pct = total ? Math.round((opt.votes / total) * 100) : 0;
+                const voted = post.poll.userVoted === idx;
+                return `<button type="button" class="poll-option ${voted?'voted':''}" onclick="FeedEngine.votePoll('${post.id}', ${idx})">
+                  <div class="poll-option-bar" style="width:${pct}%;"></div>
+                  <span>${voted?'✓ ':''}${UniversalTranslator.escapeHTML(opt.text)}</span>
+                  <span>${pct}% (${opt.votes})</span>
+                </button>`;
+              }).join('')}
+              <div style="font-size:0.72rem; color:var(--ink-secondary); font-weight:700;">${total} total votes</div>
+            </div>
+          `;
+        }
+
+        return `
+          <article class="post-card">
+            ${post.pinned ? '<div class="post-pinned-banner">📌 Pinned Broadcast</div>' : ''}
+            <div class="post-meta">
+              <div class="post-author-info">
+                <div class="post-avatar">${initials}</div>
+                <div>
+                  <div style="font-weight:900; font-size:0.94rem;">${UniversalTranslator.escapeHTML(post.authorName)}</div>
+                  <div style="font-size:0.76rem; color:var(--ink-secondary);"><span style="color:var(--brand-primary); font-weight:700;">${UniversalTranslator.escapeHTML(post.authorHandle)}</span> • ${timeStr}</div>
+                </div>
+              </div>
+              <div style="display:flex; gap:0.28rem; flex-wrap:wrap; align-items:center;">
+                ${post.isAI ? '<span class="badge-tag badge-ai">✨ AI</span>' : ''}
+                ${post.repostedFrom ? `<span class="badge-tag badge-repost">🔁 ${UniversalTranslator.escapeHTML(post.repostedFrom)}</span>` : ''}
+                ${post.status === 'scheduled' ? '<span class="badge-tag badge-scheduled">⏳ Scheduled</span>' : ''}
+                <button type="button" class="btn btn-sm" onclick="FeedEngine.togglePin('${post.id}')" title="Pin post">📌</button>
+                <button type="button" class="btn btn-sm" onclick="FeedEngine.toggleSave('${post.id}')" title="Save">${post.saved?'🔖':'📑'}</button>
+                ${isMine ? `<button type="button" class="btn btn-sm" onclick="FeedEngine.editPost('${post.id}')" title="Edit">✏️</button>` : ''}
+                <button type="button" class="btn btn-sm" onclick="FeedEngine.deletePost('${post.id}')" title="Delete">🗑️</button>
+              </div>
+            </div>
+            ${post.content ? `<div class="post-body">${UniversalTranslator.escapeHTML(post.content)}</div>` : ''}
+            ${pollHTML}
+            ${mediaHTML}
+            ${post.content ? `
+              <div class="translator-strip">
+                <span style="font-weight:800;">🌍</span>
+                <select id="lang-select-${post.id}" class="form-control" style="width:auto; padding:0.18rem 0.35rem; font-size:0.74rem;">
+                  ${Object.entries(UniversalTranslator.langNames).map(([c,n]) => `<option value="${c}" ${defaultLang===c?'selected':''}>${n}</option>`).join('')}
+                </select>
+                <button type="button" class="btn btn-sm" onclick="UniversalTranslator.translatePost('${post.id}')">Translate</button>
+                <div id="translation-out-${post.id}" class="translated-output" style="display:none;"></div>
+              </div>
+            ` : ''}
+            <div class="reaction-bar">
+              <button type="button" class="btn btn-sm" onclick="FeedEngine.react('${post.id}','solidarity')">✊ ${r.solidarity||0}</button>
+              <button type="button" class="btn btn-sm" onclick="FeedEngine.react('${post.id}','love')">❤️ ${r.love||0}</button>
+              <button type="button" class="btn btn-sm" onclick="FeedEngine.react('${post.id}','insight')">💡 ${r.insight||0}</button>
+              <button type="button" class="btn btn-sm" onclick="FeedEngine.repost('${post.id}')">🔁 Repost</button>
+              <span style="margin-left:auto; font-size:0.76rem; color:var(--ink-secondary);">${(post.comments||[]).length} Replies</span>
+            </div>
+            <div class="comment-section">
+              ${(post.comments||[]).map(c => `<div class="comment-item"><strong>${UniversalTranslator.escapeHTML(c.author)}</strong> <span style="color:var(--brand-primary); font-size:0.74rem;">${UniversalTranslator.escapeHTML(c.handle)}</span>: ${UniversalTranslator.escapeHTML(c.text)}</div>`).join('')}
+              <form onsubmit="FeedEngine.addComment(event,'${post.id}')" style="display:flex; gap:0.38rem; margin-top:0.4rem;">
+                <input type="text" id="comment-input-${post.id}" class="form-control" style="padding:0.32rem 0.55rem; font-size:0.82rem;" placeholder="Add a reply..." />
+                <button type="submit" class="btn btn-sm btn-primary">Reply</button>
+              </form>
+            </div>
+          </article>
+        `;
+      },
+      async renderFeed() {
+        const container = document.getElementById('news-feed-container');
+        if (!container) return;
+        const all = await DB.getAll('posts');
+        const q = (document.getElementById('global-search')?.value||'').toLowerCase();
+        const published = all.filter(p => p.status === 'published');
+        const polls = published.filter(p => !!p.poll);
+        const ai = published.filter(p => p.isAI);
+        const audio = published.filter(p => p.media?.type === 'audio');
+        const scheduled = all.filter(p => p.status === 'scheduled');
+        const saved = all.filter(p => p.saved);
+
+        document.getElementById('count-all').textContent = published.length;
+        document.getElementById('count-polls').textContent = polls.length;
+        document.getElementById('count-ai').textContent = ai.length;
+        document.getElementById('count-audio').textContent = audio.length;
+        document.getElementById('count-scheduled').textContent = scheduled.length;
+        document.getElementById('count-saved').textContent = saved.length;
+
+        if (AuthController.currentUser) {
+          const mine = all.filter(p => p.authorEmail === AuthController.currentUser.email);
+          document.getElementById('stat-posts').textContent = mine.length;
+          document.getElementById('stat-solidarity').textContent = mine.reduce((s,p) => s + this.totalKarma(p), 0);
+        }
+
+        let list = published;
+        if (this.activeFilter === 'polls') list = polls;
+        else if (this.activeFilter === 'ai') list = ai;
+        else if (this.activeFilter === 'audio') list = audio;
+        else if (this.activeFilter === 'scheduled') list = scheduled;
+        else if (this.activeFilter === 'saved') list = saved;
+
+        if (q) {
+          list = list.filter(p =>
+            (p.content||'').toLowerCase().includes(q) ||
+            (p.authorName||'').toLowerCase().includes(q) ||
+            (p.authorHandle||'').toLowerCase().includes(q) ||
+            (p.poll?.question||'').toLowerCase().includes(q)
+          );
+        }
+
+        list.sort((a,b) => {
+          if ((b.pinned?1:0) !== (a.pinned?1:0)) return (b.pinned?1:0) - (a.pinned?1:0);
+          if (this.activeAlgorithm === 'solidarity') return this.totalKarma(b) - this.totalKarma(a);
+          if (this.activeAlgorithm === 'media') { const diff = (b.media?1:0)-(a.media?1:0); if (diff) return diff; }
+          return (b.publishAt||b.createdAt) - (a.publishAt||a.createdAt);
+        });
+
+        container.innerHTML = list.length ? list.map(p => this.renderPostCard(p)).join('') : `<div class="card" style="text-align:center; padding:1.8rem;"><strong>No broadcasts found here yet.</strong></div>`;
+      }
+    };
+
+    /** MODULE 11: Marketplace Engine */
+    const MarketplaceEngine = {
+      openModal() { document.getElementById('market-modal').classList.add('open'); },
+      closeModal() { document.getElementById('market-modal').classList.remove('open'); },
+      async createListing(e) {
+        e.preventDefault();
+        const listing = {
+          id: 'mkt_' + Date.now(),
+          title: document.getElementById('mkt-title').value.trim(),
+          price: Number(document.getElementById('mkt-price').value),
+          category: document.getElementById('mkt-cat').value,
+          condition: document.getElementById('mkt-cond').value,
+          desc: document.getElementById('mkt-desc').value.trim(),
+          seller: AuthController.currentUser.name,
+          sellerId: 'peer_amara'
+        };
+        await DB.put('listings', listing);
+        this.closeModal();
+        e.target.reset();
+        Toast.show('Listing published to Marketplace!');
+        await this.render();
+      },
+      async messageSeller(sellerId, title) {
+        CommunityEngine.activePeerId = sellerId || 'peer_amara';
+        Router.showView('messages');
+        const input = document.getElementById('dm-input');
+        input.value = `Hi! Is "${title}" still available on Social Circle Marketplace?`;
+        input.focus();
+      },
+      async render() {
+        const all = await DB.getAll('listings');
+        const q = (document.getElementById('market-search')?.value||'').toLowerCase();
+        const cat = document.getElementById('market-cat-filter')?.value || 'All';
+        const filtered = all.filter(l => (cat === 'All' || l.category === cat) && (!q || l.title.toLowerCase().includes(q) || l.desc.toLowerCase().includes(q)));
+        document.getElementById('marketplace-grid').innerHTML = filtered.length ? filtered.map(l => `
+          <div class="entity-card">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <span class="badge-tag">${UniversalTranslator.escapeHTML(l.category)}</span>
+              <span class="badge-tag" style="background:#DCFCE7;">${UniversalTranslator.escapeHTML(l.condition)}</span>
+            </div>
+            <div style="font-weight:900; font-size:0.96rem;">${UniversalTranslator.escapeHTML(l.title)}</div>
+            <div class="market-price">$${l.price}</div>
+            <div style="font-size:0.8rem; color:var(--ink-secondary);">${UniversalTranslator.escapeHTML(l.desc)}</div>
+            <div style="font-size:0.74rem; font-weight:700;">Seller: ${UniversalTranslator.escapeHTML(l.seller)}</div>
+            <button type="button" class="btn btn-sm btn-primary" onclick="MarketplaceEngine.messageSeller('${l.sellerId}','${UniversalTranslator.escapeHTML(l.title).replace(/'/g,'')}')">💬 Message Seller</button>
+          </div>
+        `).join('') : '<div style="color:var(--ink-secondary);">No listings match your filter.</div>';
+      }
+    };
+
+    /** MODULE 12: Media Hub Engine */
+    const MediaHubEngine = {
+      async render() {
+        const posts = (await DB.getAll('posts')).filter(p => p.media);
+        const audio = posts.filter(p => p.media.type === 'audio');
+        const imgs = posts.filter(p => p.media.type !== 'audio');
+        document.getElementById('mediahub-audio').innerHTML = audio.length ? audio.map(p => `
+          <div class="audio-deck">
+            <div class="audio-deck-title"><span>🎵 ${UniversalTranslator.escapeHTML(p.media.name)} — ${UniversalTranslator.escapeHTML(p.authorName)}</span><span>WAV/MP3</span></div>
+            <audio controls src="${p.media.dataUrl}"></audio>
+          </div>
+        `).join('') : '<div style="font-size:0.84rem; color:var(--ink-secondary);">No audio tracks uploaded yet.</div>';
+        document.getElementById('mediahub-images').innerHTML = imgs.length ? imgs.map(p => `
+          <div class="post-media-box"><img src="${p.media.dataUrl}" alt="${UniversalTranslator.escapeHTML(p.media.name)}" /></div>
+        `).join('') : '<div style="font-size:0.84rem; color:var(--ink-secondary);">Upload an Image or GIF in the Feed composer to populate your gallery!</div>';
+      }
+    };
+
+    /** MODULE 13: Community Engine (Friends, Groups, Events, Multi-Thread DMs, Alerts) */
+    const CommunityEngine = {
+      activePeerId: 'peer_amara',
+      peers: [
+        { id:'peer_amara', name:'Dr. Amara Okafor', handle:'@amara_commons', online:true },
+        { id:'peer_mateo', name:'Mateo Silva', handle:'@mateo_sound', online:true },
+        { id:'peer_sora', name:'Sora Takahashi', handle:'@sora_design', online:false }
+      ],
+      async updateStats() {
+        const friends = await DB.getAll('friends');
+        document.getElementById('stat-friends').textContent = friends.filter(f => f.connected).length;
+      },
+      async pushNotification(text) {
+        await DB.put('notifications', { id:'notif_'+Date.now(), text, read:false, timestamp:Date.now() });
+        await this.refreshBadges();
+      },
+      async refreshBadges() {
+        const notifs = await DB.getAll('notifications');
+        const unread = notifs.filter(n => !n.read).length;
+        const b = document.getElementById('badge-notif');
+        if (b) { b.style.display = unread > 0 ? 'inline-block' : 'none'; b.textContent = unread; }
+      },
+      async renderFriends() {
+        const list = await DB.getAll('friends');
+        document.getElementById('friends-grid').innerHTML = list.map(f => `
+          <div class="entity-card">
+            <div style="font-weight:900;">${UniversalTranslator.escapeHTML(f.name)}</div>
+            <div style="font-size:0.78rem; color:var(--brand-primary); font-weight:700;">${UniversalTranslator.escapeHTML(f.handle)}</div>
+            <div style="font-size:0.8rem; color:var(--ink-secondary);">${UniversalTranslator.escapeHTML(f.role)}</div>
+            <button type="button" class="btn btn-sm ${f.connected?'btn-emerald':'btn-primary'}" onclick="CommunityEngine.toggleFriend('${f.id}')">${f.connected?'✓ Connected':'+ Add Friend'}</button>
+          </div>
+        `).join('');
+      },
+      async toggleFriend(id) {
+        const f = await DB.get('friends', id);
+        if (!f) return;
+        f.connected = !f.connected;
+        await DB.put('friends', f);
+        await this.updateStats();
+        await this.renderFriends();
+        Toast.show(f.connected ? `Added ${f.name}` : `Removed ${f.name}`);
+      },
+      async renderGroups() {
+        const list = await DB.getAll('groups');
+        document.getElementById('groups-grid').innerHTML = list.map(g => `
+          <div class="entity-card">
+            <div style="font-weight:900;">🏛️ ${UniversalTranslator.escapeHTML(g.name)}</div>
+            <div style="font-size:0.8rem; color:var(--ink-secondary);">${UniversalTranslator.escapeHTML(g.desc)}</div>
+            <button type="button" class="btn btn-sm ${g.joined?'btn-emerald':'btn-purple'}" onclick="CommunityEngine.toggleGroup('${g.id}')">${g.joined?'✓ Joined':'Join Group'}</button>
+          </div>
+        `).join('');
+      },
+      async toggleGroup(id) {
+        const g = await DB.get('groups', id);
+        g.joined = !g.joined; await DB.put('groups', g); await this.renderGroups();
+      },
+      async createGroup() {
+        const name = prompt('Group Name:'); if (!name) return;
+        const desc = prompt('Short description:') || 'Open group on Social Circle.';
+        await DB.put('groups', { id:'grp_'+Date.now(), name, desc, joined:true });
+        Toast.show('Group created!'); await this.renderGroups();
+      },
+      async renderEvents() {
+        const list = await DB.getAll('events');
+        document.getElementById('events-grid').innerHTML = list.map(e => `
+          <div class="entity-card">
+            <div style="font-weight:900;">📅 ${UniversalTranslator.escapeHTML(e.title)}</div>
+            <div style="font-size:0.76rem; color:var(--brand-secondary); font-weight:800;">${UniversalTranslator.escapeHTML(e.date)}</div>
+            <div style="font-size:0.8rem; color:var(--ink-secondary);">${UniversalTranslator.escapeHTML(e.location)}</div>
+            <button type="button" class="btn btn-sm ${e.rsvp?'btn-emerald':'btn-primary'}" onclick="CommunityEngine.toggleEvent('${e.id}')">${e.rsvp?'✓ Going':'RSVP Now'}</button>
+          </div>
+        `).join('');
+      },
+      async toggleEvent(id) {
+        const e = await DB.get('events', id);
+        e.rsvp = !e.rsvp; await DB.put('events', e); await this.renderEvents();
+      },
+      async createEvent() {
+        const title = prompt('Event Title:'); if (!title) return;
+        const date = prompt('Date & Time:') || 'TBD';
+        const location = prompt('Location:') || 'Online Commons';
+        await DB.put('events', { id:'evt_'+Date.now(), title, date, location, rsvp:true });
+        Toast.show('Event created!'); await this.renderEvents();
+      },
+      selectPeer(id) { this.activePeerId = id; this.renderMessages(); },
+      async renderMessages() {
+        const activePeer = this.peers.find(p => p.id === this.activePeerId) || this.peers[0];
+        document.getElementById('dm-active-peer-label').textContent = `${activePeer.name} (${activePeer.online?'Online':'Offline'})`;
+        document.getElementById('dm-peer-list').innerHTML = this.peers.map(p => `
+          <button type="button" class="dm-peer-item ${p.id===this.activePeerId?'active':''}" onclick="CommunityEngine.selectPeer('${p.id}')">
+            <span style="display:flex; align-items:center; gap:0.4rem;"><span class="online-dot ${p.online?'':'offline-dot'}"></span>${p.name.split(' ')[0]}</span>
+            <span style="font-size:0.68rem; opacity:0.8;">${p.online?'ON':'OFF'}</span>
+          </button>
+        `).join('');
+        const msgs = (await DB.getAll('messages')).filter(m => (m.peerId||'peer_amara') === this.activePeerId).sort((a,b) => a.timestamp - b.timestamp);
+        const box = document.getElementById('message-thread');
+        box.innerHTML = msgs.length ? msgs.map(m => `
+          <div class="msg-bubble ${m.self?'msg-self':'msg-peer'}">
+            <div style="font-size:0.68rem; font-weight:800; opacity:0.8;">${UniversalTranslator.escapeHTML(m.sender)}</div>
+            <div>${UniversalTranslator.escapeHTML(m.text)}</div>
+          </div>
+        `).join('') : '<div style="color:var(--ink-secondary); font-size:0.84rem; margin:auto;">No messages in this thread yet. Say hello!</div>';
+        box.scrollTop = box.scrollHeight;
+      },
+      async sendMessage(e) {
+        e.preventDefault();
+        const input = document.getElementById('dm-input');
+        const text = input.value.trim();
+        if (!text) return;
+        await DB.put('messages', { id:'msg_'+Date.now(), peerId:this.activePeerId, sender:AuthController.currentUser.name, text, self:true, timestamp:Date.now() });
+        input.value = '';
+        Toast.show('Message sent!');
+        await this.renderMessages();
+      },
+      async renderNotifications(markRead = false) {
+        const list = (await DB.getAll('notifications')).sort((a,b) => b.timestamp - a.timestamp);
+        if (markRead) {
+          for (const n of list) { if (!n.read) { n.read = true; await DB.put('notifications', n); } }
+          await this.refreshBadges();
+        }
+        document.getElementById('notifications-list').innerHTML = list.length ? list.map(n => `<div class="comment-item">🔔 ${UniversalTranslator.escapeHTML(n.text)}</div>`).join('') : '<div style="color:var(--ink-secondary); font-size:0.86rem;">No alerts yet.</div>';
+      },
+      async clearNotifications() { await DB.clearStore('notifications'); await this.refreshBadges(); await this.renderNotifications(); }
+    };
+
+    /** MODULE 14: Seed Engine */
+    const SeedEngine = {
+      generateDemoWavDataURL() {
+        const sr = 22050, sec = 3, n = sr * sec;
+        const buf = new ArrayBuffer(44 + n * 2), v = new DataView(buf);
+        const ws = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+        ws(0,'RIFF'); v.setUint32(4,36+n*2,true); ws(8,'WAVE'); ws(12,'fmt ');
+        v.setUint32(16,16,true); v.setUint16(20,1,true); v.setUint16(22,1,true);
+        v.setUint32(24,sr,true); v.setUint32(28,sr*2,true); v.setUint16(32,2,true);
+        v.setUint16(34,16,true); ws(36,'data'); v.setUint32(40,n*2,true);
+        const freqs = [261.63, 329.63, 392.00, 493.88];
+        for (let i = 0; i < n; i++) {
+          const t = i / sr, env = Math.min(1, t*8) * Math.max(0, 1 - t/sec);
+          let s = 0; freqs.forEach(f => s += Math.sin(2 * Math.PI * f * t));
+          v.setInt16(44 + i*2, (s/freqs.length)*env*0.6*32767, true);
+        }
+        let bin = ''; new Uint8Array(buf).forEach(b => bin += String.fromCharCode(b));
+        return 'data:audio/wav;base64,' + btoa(bin);
+      },
+      async injectAllDefaults() {
+        const now = Date.now();
+        await this.injectSamplePosts();
+        await DB.put('stories', { id:'st_1', author:'Dr. Amara Okafor', text:'Welcome to Social Circle v5.0 — click to explore!', bg:'linear-gradient(135deg,#0F4C81,#15803D)', createdAt:now });
+        await DB.put('stories', { id:'st_2', author:'Mateo Silva', text:'Lossless WAV audio deck is live in the Media Hub.', bg:'linear-gradient(135deg,#D95D39,#6D28D9)', createdAt:now-60000 });
+        await DB.put('friends', { id:'fr_1', name:'Dr. Amara Okafor', handle:'@amara_commons', role:'Systems Architect', connected:true });
+        await DB.put('friends', { id:'fr_2', name:'Mateo Silva', handle:'@mateo_sound', role:'Audio Engineer', connected:true });
+        await DB.put('friends', { id:'fr_3', name:'Sora Takahashi', handle:'@sora_design', role:'UI Typographer', connected:false });
+        await DB.put('groups', { id:'grp_1', name:'Open Web & IndexedDB Guild', desc:'Building serverless static apps that respect privacy.', joined:true });
+        await DB.put('groups', { id:'grp_2', name:'Audio Creators Collective', desc:'Share MP3 & WAV stems, mixes, and feedback.', joined:false });
+        await DB.put('events', { id:'evt_1', title:'Local-First Web Summit', date:'Dec 27, 2026 • 6:00 PM', location:'Social Circle Commons', rsvp:true });
+        await DB.put('events', { id:'evt_2', title:'AI Post Craft Workshop', date:'Jan 4, 2027 • 2:00 PM', location:'Online Audio Stage', rsvp:false });
+        await DB.put('listings', { id:'mkt_1', title:'USB Condenser Microphone', price:65, category:'Audio', condition:'Like New', desc:'Warm studio sound for podcasts & streams.', seller:'Mateo Silva', sellerId:'peer_mateo' });
+        await DB.put('listings', { id:'mkt_2', title:'Designing Data-Intensive Apps', price:30, category:'Books', condition:'Good', desc:'Classic systems architecture reference.', seller:'Dr. Amara Okafor', sellerId:'peer_amara' });
+        await DB.put('messages', { id:'msg_1', peerId:'peer_amara', sender:'Dr. Amara Okafor', text:'Welcome to v5.0! Try the new Profile view, Polls, and Marketplace.', self:false, timestamp:now-120000 });
+        await DB.put('messages', { id:'msg_2', peerId:'peer_mateo', sender:'Mateo Silva', text:'Hey! Check out the WAV chord I uploaded to the Media Hub.', self:false, timestamp:now-60000 });
+        await DB.put('notifications', { id:'ntf_1', text:'Welcome to Social Circle v5.0! Your IndexedDB workspace is online.', read:false, timestamp:now });
+        await StoriesEngine.render();
+        await CommunityEngine.updateStats();
+        await CommunityEngine.refreshBadges();
+      },
+      async injectSamplePosts() {
+        const now = Date.now();
+        const samples = [
+          {
+            id:'seed_poll_'+now, authorName:'Prof. Julian Vance', authorHandle:'@julian_commons', authorEmail:'demo@socialcircle.org',
+            content:'Which v5.0 feature are you most excited to build with next?',
+            poll:{ question:'Favorite Social Circle v5.0 Feature?', options:[{text:'Interactive Polls',votes:14},{text:'Marketplace + DMs',votes:9},{text:'Media Hub & WAV Deck',votes:11},{text:'Editable Profile Studio',votes:7}], userVoted:null },
+            media:null, isAI:false, saved:false, pinned:true, createdAt:now-200000, publishAt:now-200000, status:'published',
+            reactions:{solidarity:18, love:9, insight:12}, comments:[]
+          },
+          {
+            id:'seed_wav_'+now, authorName:'Mateo Silva', authorHandle:'@mateo_sound', authorEmail:'mateo@socialcircle.org',
+            content:'Compartiendo un acorde sintetizado en formato WAV directamente desde el motor de audio de Social Circle v5.0.',
+            media:{type:'audio', name:'collective-harmony-v5.wav', dataUrl:this.generateDemoWavDataURL()},
+            isAI:false, saved:true, pinned:false, createdAt:now-900000, publishAt:now-900000, status:'published',
+            reactions:{solidarity:19, love:15, insight:4}, comments:[]
+          }
+        ];
+        for (const p of samples) await DB.put('posts', p);
+        await FeedEngine.renderFeed();
+      }
+    };
+
+    /** MODULE 15: Bootstrapper & Keyboard Shortcuts */
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        StoriesEngine.closeViewer();
+        MarketplaceEngine.closeModal();
+      }
+    });
+
+    window.addEventListener('DOMContentLoaded', async () => {
+      await DB.init();
+      PluginRegistry.renderSidebar();
+      const saved = await DB.get('session', 'activeUser');
+      if (saved?.user) await AuthController.establishSession(saved.user);
+      setInterval(() => { if (AuthController.currentUser) FeedEngine.checkScheduledQueue(); }, 5000);
+    });
+  </script>
+</body>
+</html>
